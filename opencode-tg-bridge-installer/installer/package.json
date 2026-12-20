@@ -1,0 +1,11 @@
+﻿{
+  "name": "opencode-tg-bridge-installer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpenCode TG Bridge — Setup & Control Wizard for Windows",
+  "type": "module",
+  "main": "server.js",
+  "dependencies": {
+    "qrcode-generator": "^2.0.4"
+  }
+}

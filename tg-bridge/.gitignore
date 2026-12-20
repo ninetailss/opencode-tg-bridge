@@ -1,0 +1,10 @@
+node_modules/
+.env
+bridge.log
+bridge.log.*
+tg-bridge.pid
+.autostart.lock
+state.json
+state.json.tmp
+state.json.corrupt
+backups/

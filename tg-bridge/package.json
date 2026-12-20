@@ -1,0 +1,58 @@
+{
+  "name": "opencode-tg-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remote control of OpenCode from Telegram + WebApp bridge",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "build:web": "node scripts/build-web.mjs",
+    "build:icons": "node scripts/gen-icons.mjs",
+    "test": "node test/run-tests.js && node test/tunnel-tests.js && node test/bot-tests.js",
+    "test:unit": "node test/run-tests.js",
+    "test:tunnel": "node test/tunnel-tests.js",
+    "test:bot": "node test/bot-tests.js",
+    "test:e2e": "node test/e2e-tests.js",
+    "test:ui": "node test/ui-tests.mjs",
+    "test:all": "node test/run-tests.js && node test/tunnel-tests.js && node test/bot-tests.js && node test/e2e-tests.js && node test/ui-tests.mjs"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-go": "^6.0.1",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/lang-java": "^6.0.3",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/lang-php": "^6.0.2",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/lang-rust": "^6.0.2",
+    "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/lang-xml": "^6.1.0",
+    "@codemirror/lang-yaml": "^6.1.4",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
+    "codemirror": "^6.0.2",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "grammy": "^1.38.3",
+    "highlight.js": "^11.13.0",
+    "https-proxy-agent": "^9.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0"
+  }
+}

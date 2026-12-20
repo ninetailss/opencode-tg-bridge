@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0A0B">
+  <meta name="color-scheme" content="dark">
+  <title>OpenCode Bridge</title>
+  <meta name="description" content="OpenCode Bridge — мобильное управление OpenCode и файлами компьютера">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="OpenCode">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/app.css">
+  <!-- telegram-web-app.js подключается динамически из app.js (не блокирует загрузку, если telegram.org недоступен) -->
+</head>
+<body>
+  <!-- Экран входа по ключу доступа (Safari/браузер без Telegram) -->
+  <div id="loginScreen" class="login-screen hidden">
+    <div class="login-card">
+      <img class="login-logo" src="/icons/icon-192.png" alt="OpenCode Bridge">
+      <h1 class="login-title">OpenCode Bridge</h1>
+      <p class="login-text">Введите ключ доступа <b>WEBAPP_ACCESS_KEY</b> из файла <span class="mono">.env</span> на компьютере.</p>
+      <input id="loginKeyInput" class="input" type="password" placeholder="Ключ доступа (32 символа)" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button id="loginBtn" class="btn primary block">Войти</button>
+      <div id="loginError" class="login-error"></div>
+      <div class="muted small" style="margin-top:12px">Также можно открыть ссылку <span class="mono">/?key=КЛЮЧ</span> — ключ сохранится в защищённой cookie.</div>
+    </div>
+  </div>
+
+  <!-- Основная оболочка -->
+  <div id="appShell" class="app-shell hidden">
+    <!-- ===== Модуль 1: OpenCode Desktop (Mobile) ===== -->
+    <section id="viewOpenCode" class="view active">
+      <header class="topbar">
+        <button id="ocMenuBtn" class="icon-btn" aria-label="Проекты и сессии">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        </button>
+        <button id="ocSessionInfoBtn" class="topbar-title topbar-title-btn" type="button" aria-label="Информация о сессии" title="Информация о сессии" aria-haspopup="dialog">
+          <span id="ocHeaderTitle" class="title">OpenCode</span>
+          <span id="ocHeaderSub" class="subtitle">Подключение…</span>
+          <svg class="ico header-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <span id="ocStreamDot" class="chip" title="SSE-поток">●</span>
+        <button id="ocRefreshBtn" class="icon-btn" aria-label="Обновить">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4.5V9h-4.5"/></svg>
+        </button>
+      </header>
+
+      <div id="ocBanner" class="banner hidden"></div>
+
+      <div class="messages-area">
+        <div id="messages" class="messages" role="log" aria-live="polite">
+          <div id="msgList"></div>
+          <div id="liveMessage"></div>
+        </div>
+
+        <div id="ocEmpty" class="empty-state hidden">
+          <div class="empty-icon">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15H17"/></svg>
+          </div>
+          <div class="empty-title">OpenCode Desktop</div>
+          <div class="empty-text">Выберите проект и сессию в меню <b>☰</b> или просто напишите сообщение — мост создаст новую сессию.</div>
+          <div class="quick-prompts" id="quickPrompts">
+            <button class="prompt-chip" data-prompt="Кратко опиши структуру этого проекта и его назначение."><b>▸</b> Опиши структуру проекта</button>
+            <button class="prompt-chip" data-prompt="Проверь последние изменения и найди возможные ошибки."><b>▸</b> Проверь последние изменения</button>
+            <button class="prompt-chip" data-prompt="Что сейчас в папке проекта? Перечисли ключевые файлы."><b>▸</b> Что в папке проекта?</button>
+          </div>
+        </div>
+
+        <button id="scrollDownBtn" class="scroll-down-btn" type="button" aria-label="Пролистать вниз" title="Вниз" aria-hidden="true" tabindex="-1">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+        </button>
+      </div>
+
+      <div id="diffPanel" class="diff-panel hidden"></div>
+      <div id="formHost" class="form-host hidden"></div>
+      <div id="permHost" class="perm-host"></div>
+
+      <footer class="composer">
+        <div class="composer-row">
+          <div id="agentToggle" class="segmented" role="group" aria-label="Режим агента"></div>
+          <select id="modelSelect" class="select model-select" aria-label="Модель"></select>
+          <select id="variantSelect" class="select variant-select hidden" aria-label="Вариант модели"></select>
+        </div>
+        <div id="promptQueue" class="prompt-queue hidden" aria-live="polite"></div>
+        <div id="promptAttachments" class="prompt-attachments hidden" aria-live="polite"></div>
+        <div class="composer-input-row">
+          <button id="btnAttach" class="attach-btn" type="button" aria-label="Прикрепить файлы" title="Прикрепить файлы">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.2 11.6l-8.4 8.4a5.3 5.3 0 0 1-7.5-7.5l8.8-8.8a3.6 3.6 0 0 1 5.1 5.1l-8.8 8.8a1.9 1.9 0 0 1-2.7-2.7l8.1-8.1"/></svg>
+          </button>
+          <input id="promptAttachInput" class="attach-input" type="file" multiple aria-label="Выбрать файлы для прикрепления" tabindex="-1">
+          <textarea id="promptInput" class="prompt-input" rows="1" placeholder="Сообщение в OpenCode…" enterkeyhint="send" autocomplete="off"></textarea>
+          <button id="btnStop" class="stop-btn hidden" aria-label="Остановить выполнение"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+          <button id="btnSend" class="send-btn send-hidden" aria-label="Отправить" aria-hidden="true" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        </div>
+      </footer>
+
+      <!-- Drawer: проекты и сессии -->
+      <div id="drawerBackdrop" class="drawer-backdrop"></div>
+      <aside id="drawer" class="drawer" aria-label="Проекты и сессии">
+        <div class="drawer-head">
+          <div class="drawer-title">OpenCode</div>
+          <button id="drawerCloseBtn" class="icon-btn" aria-label="Закрыть">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="drawer-section">
+          <label class="label" for="projectSelect">Рабочая папка (проект)</label>
+          <select id="projectSelect" class="select" style="width:100%"></select>
+          <div class="row" style="margin-top:8px">
+            <button id="btnOpenProjectFolder" class="btn small primary grow" type="button" title="Открыть папку активного проекта во вкладке «Файлы ПК»"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.2l2 2H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/></svg> Открыть папку проекта</button>
+            <button id="btnRefreshProjects" class="btn small" aria-label="Обновить проекты" title="Обновить список проектов">⟳</button>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <button id="btnOpenPath" class="btn small grow" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg> Открыть путь…</button>
+          </div>
+        </div>
+        <div class="drawer-section drawer-notify">
+          <div class="row between">
+            <span class="label" style="margin:0">Уведомления в Telegram</span>
+            <span class="notify-saved" id="notifySaved"></span>
+          </div>
+          <div id="notifyList" class="notify-list"></div>
+        </div>
+        <div class="drawer-section drawer-sessions">
+          <div class="row between">
+            <span class="label" style="margin:0">Сессии</span>
+            <button id="btnNewSession" class="btn primary small">＋ Новая сессия</button>
+          </div>
+          <div id="sessionsList" class="sessions-list"></div>
+          <button id="btnMoreSessions" class="btn small hidden" style="margin-top:6px">Загрузить ещё</button>
+        </div>
+        <div class="drawer-foot"><span id="drawerStatus">—</span></div>
+      </aside>
+    </section>
+
+    <!-- ===== Модуль 2: Файловый менеджер и редактор ПК ===== -->
+    <section id="viewFiles" class="view">
+      <header class="topbar">
+        <div class="topbar-title">
+          <div class="title">Файлы компьютера</div>
+          <div id="filesSub" class="subtitle">Независимый файловый менеджер</div>
+        </div>
+        <button id="filesRefreshBtn" class="icon-btn" aria-label="Обновить">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4.5V9h-4.5"/></svg>
+        </button>
+        <button id="filesAddBtn" class="icon-btn accent" aria-label="Создать или загрузить">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </header>
+
+      <div class="files-toolbar">
+        <div id="fsBookmarks" class="bookmarks"></div>
+        <div class="crumbs-row"><div id="fsCrumbs" class="crumbs"></div></div>
+        <div class="search-row">
+          <input id="fsFilter" class="search-input" type="search" placeholder="Фильтр по имени в текущей папке…" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <span id="fsCount" class="muted small"></span>
+        </div>
+      </div>
+
+      <div id="fsList" class="fs-list"></div>
+      <input id="fsUploadInput" type="file" multiple class="hidden">
+
+      <div id="uploadProgress" class="upload-progress hidden">
+        <div class="upload-text"><span id="uploadName">Загрузка…</span><span id="uploadPct">0%</span></div>
+        <div class="upload-track"><div id="uploadBar" class="upload-bar"></div></div>
+      </div>
+
+      <!-- Полноэкранный редактор -->
+      <section id="editorScreen" class="editor-screen hidden" aria-label="Редактор файла">
+        <header class="topbar editor-topbar">
+          <button id="edBackBtn" class="icon-btn" aria-label="Назад к файлам">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          </button>
+          <div class="topbar-title">
+            <div id="edTitle" class="title">file.txt</div>
+            <div class="subtitle"><span id="edDirtyDot" class="dirty-dot hidden">●</span> <span id="edStatus">сохранено</span></div>
+          </div>
+          <button id="edSaveBtn" class="btn primary small" disabled>Сохранить</button>
+        </header>
+        <div id="edHost" class="editor-host">
+          <div id="edLoading" class="editor-loading">Загрузка файла…</div>
+        </div>
+        <div id="edBinary" class="binary-view hidden"></div>
+        <div id="edQuickBar" class="quick-bar" aria-label="Быстрые символы"></div>
+      </section>
+    </section>
+
+    <!-- Нижняя навигация: переключение независимых модулей -->
+    <nav id="bottomNav" class="bottom-nav" data-active="opencode" aria-label="Режимы">
+      <span id="navIndicator" class="nav-indicator" aria-hidden="true"></span>
+      <button class="nav-btn active" data-mode="opencode" aria-label="OpenCode Desktop">
+        <span class="nav-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15H17"/></svg></span><span class="nav-label">OpenCode</span>
+      </button>
+      <button class="nav-btn" data-mode="files" aria-label="Файловый менеджер">
+        <span class="nav-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.2l2 2H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/></svg></span><span class="nav-label">Файлы ПК</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Модальные окна / нижние шторки -->
+  <div id="modalRoot" class="modal-root hidden">
+    <div id="modalBackdrop" class="modal-backdrop2"></div>
+    <div id="modalSheet" class="modal-sheet" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/vendor/highlight.js"></script>
+  <script src="/vendor/editor.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

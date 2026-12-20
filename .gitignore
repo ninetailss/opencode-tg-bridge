@@ -1,0 +1,24 @@
+# dependencies & secrets
+node_modules/
+.env
+.env.*
+!.env.example
+backups/
+bridge.log
+*.log
+state.json
+state.json.tmp
+state.json.corrupt
+tg-bridge.pid
+.autostart.lock
+
+# local screenshots / uploads
+IMG_*.png
+
+# build artifacts (собираются через scripts/rebuild-all.ps1 или Build-Portable.ps1)
+opencode-tg-bridge-installer/payload/
+opencode-tg-bridge-installer/dist/
+opencode-tg-bridge-installer/OpenCode-TG-Bridge-Setup.exe
+opencode-tg-bridge-installer/unins000.*
+opencode-tg-bridge-installer/HKCU/
+*.tmp
