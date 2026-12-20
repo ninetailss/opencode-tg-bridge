@@ -1,74 +1,66 @@
 # OpenCode TG Bridge
 
-Мобильное управление [OpenCode](https://opencode.ai) из Telegram и через встроенный WebApp (PWA / Telegram Mini App), плюс установщик для Windows.
+Удобное управление [OpenCode](https://opencode.ai) с телефона: через Telegram-бота и встроенный WebApp (PWA / Telegram Mini App). Позволяет общаться с моделью, подтверждать действия и разрешения, отвечать на вопросы агента, работать с файлами и сессиями проекта удалённо.
 
-## Скачать и установить
+## Возможности
 
-Готовый установщик публикуется в разделе **Releases** этого репозитория:
+- **Telegram-бот** — личный чат только для вашего аккаунта: запросы к OpenCode, статус, остановка, переключение проектов и сессий, работа с файлами.
+- **WebApp / Mini App** — полноценный мобильный интерфейс: лента сообщений со стримингом, размышлениями и карточками инструментов, редактор кода, файловый менеджер, очередь сообщений.
+- **Разрешения и вопросы** — если OpenCode запрашивает разрешение или задаёт вопрос через инструмент `question`, в WebApp появляется карточка с вариантами ответа и полем своего ответа.
+- **HTTPS-туннель** — автоматическое подключение через cloudflared (с резервом Pinggy), ссылка и QR-код для открытия WebApp на iPhone.
+- **Автозапуск** — мост автоматически поднимается вместе с OpenCode и доступен с телефона, когда компьютер включён.
+- **Панель управления** — диагностика окружения, настройка Telegram, OpenCode и туннеля, перезапуск и удаление.
 
-- `OpenCode-TG-Bridge-Installer-v1.0.0.exe` — единый установщик для Windows (без прав администратора, в профиль пользователя). Он сам разворачивает мост, панель управления, ярлыки и запись в «Установленных приложениях».
+## Установка
 
-Исходники обеих частей приложения находятся в этом же репозитории (см. ниже).
+1. Скачайте **`OpenCode-TG-Bridge-Installer-v1.0.0.exe`** в разделе **Releases** этого репозитория.
+2. Запустите установщик. Права администратора не нужны — программа устанавливается в профиль пользователя.
+3. Пройдите шаги мастера. Он сам:
+   - проверит окружение (OpenCode, Node.js, браузер, туннель) и при необходимости поможет установить недостающее;
+   - проверит токен Telegram-бота и ваш Telegram ID;
+   - настроит подключение к OpenCode;
+   - развернёт мост, создаст ключ доступа и настроит HTTPS-туннель;
+   - зарегистрирует автозапуск вместе с OpenCode, создаст ярлыки на Рабочем столе и в меню «Пуск»;
+   - запустит мост, дождётся его готовности и покажет ссылку с QR-кодом для WebApp.
 
-## Что в репозитории
+**Дополнительно ничего копировать или запускать вручную не нужно** — установщик сам разворачивает, настраивает и запускает мост, а плагин автозапуска обеспечивает его поднятие вместе с OpenCode в дальнейшем.
 
-| Путь | Назначение |
-|---|---|
-| `tg-bridge/` | Исходники моста: Telegram-бот (grammy), WebApp/PWA (Express + SSE + CodeMirror 6), туннель HTTPS (cloudflared / Pinggy), API для работы с файлами ПК |
-| `tg-bridge/test/` | Юнит-тесты API, тесты бота, туннеля и UI E2E-тесты (headless Chrome + реальный OpenCode) |
-| `plugins/tg-autostart.ts` | Плагин OpenCode для автозапуска моста |
-| `opencode-tg-bridge-installer/` | Мастер установки и управления для Windows: Dashboard, настройка Telegram/OpenCode/туннеля, установка в систему, Inno Setup сборка |
-| `scripts/rebuild-all.ps1` | Полная пересборка: payload → дистрибутив → тесты → мягкий перезапуск живого моста |
+## Требования
 
-Подробная документация:
-- [`tg-bridge/README.md`](tg-bridge/README.md) — возможности, `.env`, команды Telegram, WebApp, туннели;
-- [`opencode-tg-bridge-installer/README.md`](opencode-tg-bridge-installer/README.md) — установщик, мастер, Dashboard, сборка Inno Setup.
+- Windows 10/11 (64-бит).
+- Установленный и запущенный [OpenCode](https://opencode.ai) версии 2.5 или новее.
+- Node.js 20+ (мастер проверяет наличие и может помочь с установкой).
+- Telegram-аккаунт, бот от [@BotFather](https://t.me/BotFather) и ваш числовой ID (можно узнать через [@userinfobot](https://t.me/userinfobot)).
+- Доступ в интернет для Telegram и HTTPS-туннеля.
 
-## Быстрый старт (мост)
+## После установки
 
-Требования: Node.js 20+, OpenCode v2.5+ (REST `/api/*` + SSE `/api/event`).
+- **Ярлык «OpenCode TG Bridge»** на Рабочем столе и в меню «Пуск» открывает панель управления.
+- **Мост работает в фоне** и автоматически запускается вместе с OpenCode. Если компьютер или OpenCode перезапускались, мост поднимется сам.
+- **WebApp** открывается по ссылке с ключом доступа, которую показывает мастер (локально — `http://127.0.0.1:4097/?key=...`, либо по HTTPS-ссылке туннеля). В Telegram также доступна кнопка Mini App.
+- **Удаление** — «Параметры → Приложения → Установленные приложения → OpenCode TG Bridge → Удалить». При удалении программа предложит также удалить данные моста и настройки.
 
-```powershell
-cd tg-bridge
-Copy-Item .env.example .env   # заполните TELEGRAM_BOT_TOKEN, ALLOWED_USER_ID, WEBAPP_ACCESS_KEY
-npm install
-npm start
-```
+## Команды Telegram-бота
 
-Дополнительно:
-- скопируйте `plugins/tg-autostart.ts` в `~/.config/opencode/plugins/`, чтобы мост поднимался вместе с OpenCode;
-- WebApp доступен на `http://127.0.0.1:4097/?key=<WEBAPP_ACCESS_KEY>` (или через HTTPS-туннель);
-- в Telegram: `/start`, `/webapp`, `/status`, `/tunnel`, `/help`.
-
-## Установщик Windows
-
-```powershell
-cd opencode-tg-bridge-installer
-powershell -ExecutionPolicy Bypass -File .\Build-Portable.ps1
-```
-
-На выходе:
-- `dist\OpenCode-TG-Bridge-Setup\` — портативная папка;
-- `dist\OpenCode-TG-Bridge-Setup-v1.0.0.zip` — портативный архив;
-- `dist\OpenCode-TG-Bridge-Installer-v1.0.0.exe` — единый установщик Inno Setup.
-
-## Полная пересборка и тесты
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\rebuild-all.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\rebuild-all.ps1 -WithUiTests
-```
-
-Или вручную:
-
-```powershell
-cd tg-bridge
-npm test            # unit / tunnel / bot
-npm run test:ui     # UI E2E: headless Chrome + изолированный мост + реальный OpenCode
-```
+- `/start` — запуск и краткая справка.
+- `/webapp` (или `/app`) — открыть WebApp и получить ссылку/QR-код.
+- `/status` — состояние моста, OpenCode и текущей сессии.
+- `/projects`, `/sessions` — выбор проекта и сессии OpenCode.
+- `/stop`, `/cancel` — остановить выполнение или отменить операцию.
+- `/restart_bridge` — мягко перезапустить мост.
+- `/tunnel`, `/tunnel reconnect` — состояние HTTPS-туннеля и переподключение.
+- `/files`, `/read`, `/write`, `/append`, `/mkdir`, `/mv`, `/cp`, `/rm` — работа с файлами на компьютере.
+- `/notify` — настройка уведомлений в Telegram.
+- `/help` — полный список команд.
 
 ## Безопасность
 
-- Не коммитьте личные файлы: `.env`, `backups/`, `bridge.log`, `state.json`, `tg-bridge.pid`, `.autostart.lock` — они в `.gitignore`.
-- `WEBAPP_ACCESS_KEY` — секретный ключ доступа к WebApp и API; не публикуйте его.
-- Доступ к боту ограничен `ALLOWED_USER_ID`; WebApp дополнительно проверяет Telegram `initData` или ключ доступа.
+- Доступ к боту разрешён только указанному вами Telegram ID; сообщения от других пользователей игнорируются.
+- WebApp защищён ключом доступа и проверкой Telegram `initData`.
+- Токен бота, ключ доступа и настройки хранятся локально на вашем компьютере и не передаются третьим лицам. Не делитесь ключом доступа и токеном бота.
+
+## Если что-то не работает
+
+- **OpenCode недоступен** — убедитесь, что OpenCode запущен; панель управления покажет статус подключения.
+- **Telegram-бот не отвечает** — проверьте токен и ID в панели управления, а также доступ к `api.telegram.org`.
+- **WebApp не открывается с телефона** — проверьте статус HTTPS-туннеля в панели управления или командой `/tunnel` в Telegram.
