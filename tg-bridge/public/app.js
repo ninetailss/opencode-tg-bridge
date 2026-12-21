@@ -304,6 +304,8 @@
       // Скролл: явный флаг прилипания к низу + кнопка «Вниз»
       isPinnedToBottom: true,
       lastScrollTop: null,
+      lastPinTop: null,
+      lastScrollHeight: null,
       idleProbes: 0,
       // Очередь сообщений на время активной генерации
       promptQueue: [],
@@ -1364,21 +1366,19 @@
   }
 
   // ---- Скролл: прилипание к низу как в OpenCode Desktop ----
-  // Пока лента «приклеена» к низу, любой рост контента (стриминг, рендер, картинки, клавиатура)
-  // удерживает scrollTop в самом низу через rAF-цикл + ResizeObserver/MutationObserver.
-  // Прилипание отпускает только явное намерение пользователя уйти вверх: колесо вверх, свайп
-  // пальцем вниз (к старым сообщениям), клавиши вверх/PageUp/Home или перетаскивание скроллбара.
-  // Возврат к низу — кнопкой «Вниз» либо ручной прокруткой до самого низа (dist <= REPIN_EPS).
-  const PIN_EPS = 2;           // px: считаем «внизу»
-  const REPIN_EPS = 8;         // px: насколько близко к низу нужно докрутить, чтобы снова прилипнуть
-  const USER_INTENT_MS = 600;  // окно «пользователь сам скроллит» после явного жеста
+  // Пока лента «приклеена» к низу, рост контента удерживает scrollTop в самом низу через
+  // rAF-цикл + ResizeObserver/MutationObserver. Любое движение вверх (колесо, свайп, клавиши,
+  // скроллбар — даже на 1px и очень медленно) сразу отпускает прилипание и отменяет rAF-цикл.
+  // Повторное прилипание — только при осознанном движении вниз до самого низа, кнопкой «Вниз»
+  // или отправкой сообщения. Вложенные прокручиваемые блоки (код/вывод инструментов) скроллятся
+  // сами и не отпускают прилипание чата.
+  const PIN_EPS = 2;      // px: считаем «внизу»
+  const REPIN_EPS = 8;    // px: насколько близко к низу нужно докрутить вниз, чтобы снова прилипнуть
   let pinLoopRaf = 0;
   let pinLoopUntil = 0;
+  let scrollbarDrag = false;
   function distFromBottom(el) {
     return el ? el.scrollHeight - el.scrollTop - el.clientHeight : 0;
-  }
-  function markUserScrollIntent() {
-    state.opencode.userScrollIntentUntil = Date.now() + USER_INTENT_MS;
   }
   function updateScrollDownUi() {
     const btn = $('scrollDownBtn');
@@ -1388,12 +1388,29 @@
     btn.setAttribute('aria-hidden', show ? 'false' : 'true');
     btn.tabIndex = show ? 0 : -1;
   }
+  function cancelPinLoop() {
+    if (pinLoopRaf) {
+      try { cancelAnimationFrame(pinLoopRaf); } catch {}
+      pinLoopRaf = 0;
+    }
+    pinLoopUntil = 0;
+  }
   function setPinnedToBottom(value) {
     const op = state.opencode;
     const next = Boolean(value);
     if (op.isPinnedToBottom === next) { updateScrollDownUi(); return; }
     op.isPinnedToBottom = next;
-    if (next) schedulePinToBottom();
+    const el = $('messages');
+    if (next) {
+      if (el) {
+        op.lastPinTop = el.scrollTop;
+        op.lastScrollTop = el.scrollTop;
+        op.lastScrollHeight = el.scrollHeight;
+      }
+      schedulePinToBottom();
+    } else {
+      cancelPinLoop();
+    }
     updateScrollDownUi();
   }
   function scrollToBottomNow() {
@@ -1403,22 +1420,24 @@
     const op = state.opencode;
     op.lastPinTop = el.scrollTop;
     op.lastScrollTop = el.scrollTop;
+    op.lastScrollHeight = el.scrollHeight;
   }
   function pinTick() {
     pinLoopRaf = 0;
     const el = $('messages');
     const op = state.opencode;
-    if (!el || !op.isPinnedToBottom) return;
+    if (!el || !op.isPinnedToBottom || scrollbarDrag) return;
     if (distFromBottom(el) > 0.5) {
       el.scrollTop = el.scrollHeight;
     }
     op.lastPinTop = el.scrollTop;
     op.lastScrollTop = el.scrollTop;
-    if (op.isPinnedToBottom && Date.now() < pinLoopUntil) pinLoopRaf = requestAnimationFrame(pinTick);
+    op.lastScrollHeight = el.scrollHeight;
+    if (op.isPinnedToBottom && !scrollbarDrag && Date.now() < pinLoopUntil) pinLoopRaf = requestAnimationFrame(pinTick);
   }
   function schedulePinToBottom() {
-    if (!state.opencode.isPinnedToBottom) return;
-    pinLoopUntil = Math.max(pinLoopUntil, Date.now() + 600);
+    if (!state.opencode.isPinnedToBottom || scrollbarDrag) return;
+    pinLoopUntil = Math.max(pinLoopUntil, Date.now() + 700);
     if (!pinLoopRaf) pinLoopRaf = requestAnimationFrame(pinTick);
   }
   function scrollToBottom(force) {
@@ -1427,6 +1446,17 @@
     if (!op.isPinnedToBottom) return;
     scrollToBottomNow();
     schedulePinToBottom();
+  }
+  /** Ближайший вложенный вертикально прокручиваемый блок внутри ленты (код, вывод инструментов). */
+  function findInnerScroller(target, boundary) {
+    let node = target && target.nodeType === 1 ? target : (target && target.parentElement);
+    while (node && node !== boundary) {
+      let cs = null;
+      try { cs = getComputedStyle(node); } catch {}
+      if (cs && /(auto|scroll)/.test(cs.overflowY) && node.scrollHeight > node.clientHeight + 1) return node;
+      node = node.parentElement;
+    }
+    return null;
   }
 
   // =========================================================================
@@ -3278,7 +3308,9 @@
     op.isPinnedToBottom = true;
     op.lastScrollTop = null;
     op.lastPinTop = null;
-    op.userScrollIntentUntil = 0;
+    op.lastScrollHeight = null;
+    scrollbarDrag = false;
+    cancelPinLoop();
     op.lastHydrateRefreshAt = 0;
     op.idleProbes = 0;
     updateScrollDownUi();
@@ -4967,75 +4999,116 @@
 
     // Скролл сообщений: прилипание к низу как в OpenCode Desktop
     const messagesEl = $('messages');
+    const isScrollbarPoint = (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return false;
+      const sbw = messagesEl.offsetWidth - messagesEl.clientWidth;
+      if (sbw <= 0) return false;
+      const rect = messagesEl.getBoundingClientRect();
+      return e.clientX >= rect.left + messagesEl.clientWidth - 0.5;
+    };
+    messagesEl.addEventListener('pointerdown', (e) => {
+      if (isScrollbarPoint(e)) scrollbarDrag = true;
+    }, true);
+    const endScrollbarDrag = () => {
+      if (!scrollbarDrag) return;
+      scrollbarDrag = false;
+      if (state.opencode.isPinnedToBottom) schedulePinToBottom();
+    };
+    window.addEventListener('pointerup', endScrollbarDrag, true);
+    window.addEventListener('pointercancel', endScrollbarDrag, true);
+    window.addEventListener('blur', endScrollbarDrag);
+
     messagesEl.addEventListener('scroll', () => {
       const el = messagesEl;
       const op = state.opencode;
-      const dist = distFromBottom(el);
+      const top = el.scrollTop;
+      const height = el.scrollHeight;
+      const dist = height - top - el.clientHeight;
       const prevTop = op.lastScrollTop;
-      const movedUp = prevTop !== null && prevTop !== undefined && el.scrollTop < prevTop - 1;
-      const userRecent = Boolean(op.userScrollIntentUntil && Date.now() < op.userScrollIntentUntil);
+      const prevHeight = op.lastScrollHeight;
+      const movedUp = (prevTop !== null && prevTop !== undefined && top < prevTop - 0.25) ||
+        (op.lastPinTop !== null && op.lastPinTop !== undefined && top < op.lastPinTop - 0.5);
+      const movedDown = prevTop !== null && prevTop !== undefined && top > prevTop + 0.25;
+      const heightShrank = prevHeight !== null && prevHeight !== undefined && height < prevHeight - 1;
       if (op.isPinnedToBottom) {
-        if (dist > PIN_EPS) {
-          if (movedUp && !userRecent) {
-            // Скролл вверх без нашего жеста (скроллбар, клавиатура, скрипт) — отпускаем прилипание
-            setPinnedToBottom(false);
-          } else {
-            // Контент вырос / браузер не догнал — дотягиваем, не отпуская прилипание
-            schedulePinToBottom();
-          }
+        if (movedUp) {
+          // Уменьшение контента (live → история) браузер компенсирует уменьшением scrollTop:
+          // это не уход пользователя вверх — остаёмся приклеенными к низу.
+          if (!(heightShrank && dist <= PIN_EPS)) setPinnedToBottom(false);
+        } else if (dist > PIN_EPS) {
+          schedulePinToBottom();
         }
-      } else if (!movedUp && dist <= REPIN_EPS) {
-        // Пользователь сам докрутил до самого низа — снова прилипаем
+      } else if ((movedDown && dist <= REPIN_EPS) || height <= el.clientHeight + 1) {
+        // Осознанно докрутили вниз до низа (или контент стал непрокручиваемым) — снова прилипаем
         setPinnedToBottom(true);
       }
-      op.lastScrollTop = el.scrollTop;
-      if (op.isPinnedToBottom) op.lastPinTop = el.scrollTop;
+      op.lastScrollTop = top;
+      op.lastScrollHeight = height;
+      if (op.isPinnedToBottom && dist <= PIN_EPS) op.lastPinTop = top;
       updateScrollDownUi();
     }, { passive: true });
+
     messagesEl.addEventListener('wheel', (e) => {
-      if (e.deltaY < 0 && messagesEl.scrollHeight > messagesEl.clientHeight + 2) {
-        markUserScrollIntent();
+      if (Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+      const inner = findInnerScroller(e.target, messagesEl);
+      if (inner) {
+        const atTop = inner.scrollTop <= 0.5;
+        const atBottom = inner.scrollTop + inner.clientHeight >= inner.scrollHeight - 0.5;
+        if ((e.deltaY < 0 && !atTop) || (e.deltaY > 0 && !atBottom)) return;
+      }
+      if (e.deltaY < 0 && messagesEl.scrollHeight > messagesEl.clientHeight + 1) {
         setPinnedToBottom(false);
       }
     }, { passive: true });
+
     let touchStartY = null;
     let touchStartX = 0;
     let touchStartScrollTop = 0;
+    let touchInner = null;
     messagesEl.addEventListener('touchstart', (e) => {
-      if (!e.touches || !e.touches.length) return;
+      if (!e.touches || e.touches.length !== 1) { touchStartY = null; touchInner = null; return; }
       touchStartY = e.touches[0].clientY;
       touchStartX = e.touches[0].clientX;
       touchStartScrollTop = messagesEl.scrollTop;
+      touchInner = findInnerScroller(e.target, messagesEl);
     }, { passive: true });
     messagesEl.addEventListener('touchmove', (e) => {
-      if (touchStartY == null || !e.touches || !e.touches.length) return;
+      if (touchStartY == null || !e.touches || e.touches.length !== 1) return;
       const op = state.opencode;
-      if (!op.isPinnedToBottom || messagesEl.scrollHeight <= messagesEl.clientHeight + 2) return;
+      if (!op.isPinnedToBottom || messagesEl.scrollHeight <= messagesEl.clientHeight + 1) return;
       const t = e.touches[0];
       const dy = t.clientY - touchStartY;
       const dx = t.clientX - touchStartX;
-      // Палец тянет ленту к старым сообщениям (вниз по экрану) — сразу отпускаем прилипание,
-      // не дожидаясь, пока браузер сдвинет scrollTop: rAF-цикл больше не борется с пальцем.
-      if ((dy > 6 && Math.abs(dy) > Math.abs(dx)) || messagesEl.scrollTop < touchStartScrollTop - 2) {
-        markUserScrollIntent();
+      if (Math.abs(dx) > Math.abs(dy)) return;
+      if (touchInner) {
+        const atTop = touchInner.scrollTop <= 0.5;
+        const atBottom = touchInner.scrollTop + touchInner.clientHeight >= touchInner.scrollHeight - 0.5;
+        if ((dy > 0 && !atTop) || (dy < 0 && !atBottom)) return;
+      }
+      // Палец вниз = тянем ленту к старым сообщениям: отпускаем прилипание сразу,
+      // в том числе при очень медленном свайпе (порог 3px, а не «дождаться скролла»).
+      if (dy > 3 || messagesEl.scrollTop < touchStartScrollTop - 1) {
         setPinnedToBottom(false);
       }
     }, { passive: true });
-    const endMessageTouch = () => { touchStartY = null; };
+    const endMessageTouch = () => { touchStartY = null; touchInner = null; };
     messagesEl.addEventListener('touchend', endMessageTouch, { passive: true });
     messagesEl.addEventListener('touchcancel', endMessageTouch, { passive: true });
-    // Клавиатура: стрелки вверх / PageUp / Home отпускают прилипание, как только пользователь листает вверх
+
+    // Клавиатура: вверх — отпускаем прилипание, End — возвращаемся к низу
     document.addEventListener('keydown', (e) => {
-      const op = state.opencode;
-      if (!op.isPinnedToBottom) return;
       const el = $('messages');
-      if (!el || el.scrollHeight <= el.clientHeight + 2) return;
+      if (!el) return;
       const ae = document.activeElement;
-      const inChat = el.contains(e.target) || ae === document.body || ae === el || ae === null;
+      const area = el.parentElement; // .messages-area: лента + кнопка «Вниз»
+      const inChat = !ae || ae === document.body || ae === document.documentElement || el.contains(e.target) || (area && area.contains(ae));
       if (!inChat) return;
-      if (e.key === 'PageUp' || e.key === 'ArrowUp' || e.key === 'Home' || (e.key === ' ' && e.shiftKey)) {
-        markUserScrollIntent();
-        setPinnedToBottom(false);
+      const op = state.opencode;
+      if ((e.key === 'PageUp' || e.key === 'ArrowUp' || e.key === 'Home' || (e.key === ' ' && e.shiftKey)) && op.isPinnedToBottom) {
+        if (el.scrollHeight > el.clientHeight + 1) setPinnedToBottom(false);
+      } else if (e.key === 'End' && !op.isPinnedToBottom && el.scrollHeight > el.clientHeight + 1) {
+        setPinnedToBottom(true);
+        scrollToBottomNow();
       }
     });
 
@@ -5044,6 +5117,7 @@
     if (typeof ResizeObserver !== 'undefined') {
       const pinObserver = new ResizeObserver(() => {
         if (state.opencode.isPinnedToBottom) schedulePinToBottom();
+        else if (messagesEl.scrollHeight <= messagesEl.clientHeight + 1) setPinnedToBottom(true);
       });
       pinObserver.observe(messagesEl);
       const msgListEl = $('msgList');
@@ -5054,6 +5128,7 @@
     if (typeof MutationObserver !== 'undefined') {
       const pinMutObserver = new MutationObserver(() => {
         if (state.opencode.isPinnedToBottom) schedulePinToBottom();
+        else if (messagesEl.scrollHeight <= messagesEl.clientHeight + 1) setPinnedToBottom(true);
       });
       pinMutObserver.observe(messagesEl, { childList: true, subtree: true, characterData: true });
     }

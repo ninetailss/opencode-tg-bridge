@@ -13,7 +13,8 @@
 - [x] 7. Визуал/UI: убраны дубли и лишние акценты, упрощены заголовки сообщений/футер, подсказки аргументов инструментов, тултипы, доступность сохранена.
 - [x] 8. Верификация: `scripts/rebuild-all.ps1 -WithUiTests` — EXIT=0 (226,6 с): unit 48, tunnel 10, bot 79, installer 8, UI 30/30; payload/dist/ZIP/EXE собраны; живой мост PID 23856 → 22772, `/healthz` ok, бот @opencodemob_bot запущен.
 - [x] 9. `taskCompleted` для всех сессий активного проекта: `passiveTexts`, `fetchRecentAssistantText`, пассивный `finalizeTurn`, `session.idle`-страховка; тесты `bot-tests.js` (79/0).
-- [x] 10. Чистый текст в Telegram: `plainFromMarkdown()` (без markdown-разметки, таблицы → списки, код без кавычек) в `finalizeTurn`/ошибках; тест в `run-tests.js` (49/0). Финальная пересборка `rebuild-all.ps1` EXIT=0 (110,0 с), живой мост PID 20920; коммит `51178d1` запушен в `origin/main`.
+- [x] 10. Чистый текст в Telegram: `plainFromMarkdown()` (без markdown-разметки, таблицы → списки, код без кавычек) в `finalizeTurn`/ошибках; тест в `run-tests.js` (49/0).
+- [x] 11. Скролл v3 («до мелочей»): мгновенный unpin при любом движении вверх (даже 1px/медленный свайп), отмена rAF-цикла, re-pin только при движении вниз до низа/кнопке/End/отправке, защита от shrink-clamp, вложенные скроллеры (код/tool-pre), drag скроллбара, свайп-порог 3px, активный стрим; проба 17/17 PASS; новый UI-тест (31/0). Финальная пересборка `rebuild-all.ps1 -WithUiTests` EXIT=0 (239,5 с), живой мост PID 12240.
 
 ## Текущий шаг
 Всё готово, документация обновлена (PROJECT_STATE, Obsidian, DevLog).

@@ -1198,6 +1198,48 @@ try {
     await sleep(120);
   });
 
+  await test('Скролл: очень медленное колесо вверх сразу отпускает прилипание и не возвращает его', async () => {
+    // Гарантируем низ и прилипание
+    await page.evaluate(() => {
+      const el = document.getElementById('messages');
+      el.scrollTop = el.scrollHeight;
+      el.dispatchEvent(new Event('scroll'));
+    });
+    await sleep(250);
+    await page.mouse.move(190, 400);
+    for (let i = 0; i < 12; i++) { await page.mouse.wheel({ deltaY: -1 }); await sleep(40); }
+    await sleep(220);
+    let st = await page.evaluate(() => {
+      const el = document.getElementById('messages');
+      return { dist: el.scrollHeight - el.scrollTop - el.clientHeight, visible: document.getElementById('scrollDownBtn').classList.contains('visible') };
+    });
+    assert.ok(st.dist > 3 && st.visible, 'медленное колесо вверх отпустило прилипание: ' + JSON.stringify(st));
+    await sleep(350);
+    const st2 = await page.evaluate(() => {
+      const el = document.getElementById('messages');
+      return { dist: el.scrollHeight - el.scrollTop - el.clientHeight, visible: document.getElementById('scrollDownBtn').classList.contains('visible') };
+    });
+    assert.ok(st2.visible && st2.dist >= st.dist - 1, 'после медленного скролла вверх лента не притягивается обратно: ' + JSON.stringify(st2));
+    await page.click('#scrollDownBtn');
+    await sleep(240);
+    const st3 = await page.evaluate(() => {
+      const el = document.getElementById('messages');
+      return { dist: el.scrollHeight - el.scrollTop - el.clientHeight, visible: document.getElementById('scrollDownBtn').classList.contains('visible') };
+    });
+    assert.ok(st3.dist <= 2 && !st3.visible, 'кнопка «Вниз» вернула прилипание: ' + JSON.stringify(st3));
+    // Клавиатура: PageUp отпускает, End возвращает
+    await page.keyboard.press('PageUp');
+    await sleep(200);
+    assert.equal(await page.evaluate(() => document.getElementById('scrollDownBtn').classList.contains('visible')), true, 'PageUp отпустил прилипание');
+    await page.keyboard.press('End');
+    await sleep(220);
+    const st4 = await page.evaluate(() => {
+      const el = document.getElementById('messages');
+      return { dist: el.scrollHeight - el.scrollTop - el.clientHeight, visible: document.getElementById('scrollDownBtn').classList.contains('visible') };
+    });
+    assert.ok(st4.dist <= 2 && !st4.visible, 'End вернул к низу: ' + JSON.stringify(st4));
+  });
+
   await test('Карточка сессии: свайп вниз сворачивает bottom-sheet', async () => {
     await page.click('#ocSessionInfoBtn');
     await waitForFn(() => {
