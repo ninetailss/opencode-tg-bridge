@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { getConfig, APP_VERSION } from './config.js';
 import { log as writeLog } from './logger.js';
-import { humanSize, splitMessage, truncate, oneLine, relativeTime, formatDuration, formatDateTime } from './formatting.js';
+import { humanSize, splitMessage, truncate, oneLine, relativeTime, formatDuration, formatDateTime, plainFromMarkdown } from './formatting.js';
 import * as files from './files.js';
 import { prepareTelegramAgent } from './telegram-net.js';
 import { NOTIFICATION_KEYS, normalizeNotifications } from './notifications.js';
@@ -90,6 +90,7 @@ export class BridgeBot {
     this.starting = false;
     this.stopping = false;
     this.turns = new Map(); // sessionID -> { chatId, statusMessageId, texts: Map, ... }
+    this.passiveTexts = new Map(); // sessionID -> Map(key -> text) для сессий, запущенных не из Telegram
     this.runningSessions = new Set();
     this.permissionInFlight = new Set();
     this.permissionPending = new Map(); // requestID -> { d, chatId, timer, cancelled, dispatched, repliedDecision }
@@ -102,6 +103,37 @@ export class BridgeBot {
     this.startedAt = Date.now();
     this.generation = 0; // поколение запуска: stop() отменяет незавершённый start()
     this.telegramAgent = null; // https.Agent с выбранным IP api.telegram.org или HttpsProxyAgent
+    this.sessionDirCache = new Map(); // sessionID -> { dir, at } для фильтрации событий по активному проекту
+  }
+
+  /**
+   * Относится ли сессия к активному проекту/сессии моста.
+   * OpenCode рассылает SSE-события ВСЕХ сессий (включая тесты, фоновые и другие проекты),
+   * поэтому уведомления (вопросы, формы, разрешения, ошибки) шлём только по своим сессиям.
+   */
+  async isSessionRelevant(sessionID) {
+    const sid = sessionID ? String(sessionID) : '';
+    if (!sid) return false;
+    const st = this.store && this.store.state ? this.store.state : {};
+    if (st.activeSessionId && String(st.activeSessionId) === sid) return true;
+    const activeDir = st.activeProjectDir;
+    if (!activeDir) return false;
+    const now = Date.now();
+    const hit = this.sessionDirCache.get(sid);
+    if (hit && now - hit.at < 15000) return Boolean(hit.dir) && files.samePath(hit.dir, activeDir);
+    let dir = '';
+    try {
+      const ses = await this.oc.getSession(sid);
+      dir = (ses && ((ses.location && ses.location.directory) || ses.directory)) || '';
+    } catch {}
+    // Негативный кэш короче (3 с), чтобы временный сбой getSession не глушил уведомления надолго
+    this.sessionDirCache.set(sid, { dir, at: dir ? now : now - 12000 });
+    if (this.sessionDirCache.size > 300) {
+      for (const [k, v] of this.sessionDirCache) {
+        if (now - v.at > 60000) this.sessionDirCache.delete(k);
+      }
+    }
+    return Boolean(dir) && files.samePath(dir, activeDir);
   }
 
   log(level, message, meta) {
@@ -250,6 +282,7 @@ export class BridgeBot {
       }
     }
     this.permissionPending.clear();
+    this.passiveTexts.clear();
     const bot = this.bot;
     this.bot = null;
     this.started = false;
@@ -1378,7 +1411,11 @@ export class BridgeBot {
         await this.notifyOpenCodeError(d?.error ?? d?.message ?? d, d?.sessionID || null);
         break;
       case 'session.execution.started':
-        if (d.sessionID) this.runningSessions.add(d.sessionID);
+        if (d.sessionID) {
+          this.runningSessions.add(d.sessionID);
+          // Новый ход в сессии не из Telegram — сбрасываем накопленный ранее текст
+          if (!this.turns.has(d.sessionID)) this.passiveTexts.delete(d.sessionID);
+        }
         break;
       case 'session.execution.succeeded':
         if (d.sessionID) this.runningSessions.delete(d.sessionID);
@@ -1394,8 +1431,23 @@ export class BridgeBot {
         break;
       case 'session.text.ended': {
         if (!d.sessionID || !d.text) break;
+        const key = `${d.assistantMessageID || ''}:${d.ordinal ?? 0}`;
         const turn = this.turns.get(d.sessionID);
-        if (turn) turn.texts.set(`${d.assistantMessageID || ''}:${d.ordinal ?? 0}`, String(d.text));
+        if (turn) {
+          turn.texts.set(key, String(d.text));
+          break;
+        }
+        // Сессия запущена из WebApp/OpenCode Desktop/CLI: копим текст для уведомления о завершении
+        let map = this.passiveTexts.get(d.sessionID);
+        if (!map) {
+          map = new Map();
+          this.passiveTexts.set(d.sessionID, map);
+          if (this.passiveTexts.size > 200) {
+            const first = this.passiveTexts.keys().next().value;
+            if (first !== undefined && first !== d.sessionID) this.passiveTexts.delete(first);
+          }
+        }
+        map.set(key, String(d.text));
         break;
       }
       case 'session.tool.input.started':
@@ -1413,11 +1465,15 @@ export class BridgeBot {
       case 'session.idle': {
         // Страховка: если execution.succeeded не пришёл, завершаем ход по session.idle.
         if (!d.sessionID) break;
-        const turn = this.turns.get(d.sessionID);
-        if (turn) {
+        const sid = d.sessionID;
+        const turn = this.turns.get(sid);
+        if (turn || this.runningSessions.has(sid)) {
           setTimeout(() => {
-            if (this.turns.get(d.sessionID) === turn) {
-              this.finalizeTurn(d.sessionID, { outcome: 'succeeded' }).catch((err) => this.log('ERROR', 'finalizeTurn(idle): ' + errorText(err)));
+            const stillTurn = this.turns.get(sid);
+            if (stillTurn && stillTurn === turn) {
+              this.finalizeTurn(sid, { outcome: 'succeeded' }).catch((err) => this.log('ERROR', 'finalizeTurn(idle): ' + errorText(err)));
+            } else if (!stillTurn && this.runningSessions.has(sid)) {
+              this.finalizeTurn(sid, { outcome: 'succeeded' }).catch((err) => this.log('ERROR', 'finalizeTurn(idle): ' + errorText(err)));
             }
           }, 1500);
         }
@@ -1430,6 +1486,7 @@ export class BridgeBot {
             s.activeSessionId = null;
           });
         }
+        this.passiveTexts.delete(d.sessionID);
         const turn = this.turns.get(d.sessionID);
         if (turn) {
           this.turns.delete(d.sessionID);
@@ -1443,50 +1500,120 @@ export class BridgeBot {
     }
   }
 
-  async finalizeTurn(sessionID, { outcome, error } = {}) {
-    const turn = sessionID ? this.turns.get(sessionID) : null;
-    if (!turn) return;
-    this.turns.delete(sessionID);
-    if (!turn.chatId || !this.bot) return;
-
-    const texts = Array.from(turn.texts.values())
-      .map((t) => String(t))
-      .filter((t) => t.trim())
-      .join('\n\n')
-      .trim();
-
-    if (turn.statusMessageId) {
-      try {
-        await this.bot.api.deleteMessage(turn.chatId, turn.statusMessageId);
-      } catch {}
+  /** Достаёт текст последних ответов ассистента из истории OpenCode (fallback, если SSE-текст потерян). */
+  async fetchRecentAssistantText(sessionID) {
+    try {
+      const page = await this.oc.listMessages(sessionID, { limit: 8, order: 'desc' });
+      const items = Array.isArray(page?.items) ? page.items : [];
+      const chunks = [];
+      for (const m of items) {
+        if (!m) continue;
+        if (m.type === 'user') break;
+        if (m.type !== 'assistant') continue;
+        const content = Array.isArray(m.content) ? m.content : [];
+        const text = content
+          .filter((c) => c && c.type === 'text' && typeof c.text === 'string')
+          .map((c) => c.text)
+          .join('\n\n')
+          .trim();
+        if (text) chunks.unshift(text);
+      }
+      return chunks.join('\n\n').trim();
+    } catch {
+      return '';
     }
+  }
+
+  async finalizeTurn(sessionID, { outcome, error } = {}) {
+    if (!sessionID) return;
+    const turn = this.turns.get(sessionID) || null;
+    if (turn) this.turns.delete(sessionID);
+    this.runningSessions.delete(sessionID);
+    const passiveMap = !turn ? this.passiveTexts.get(sessionID) || null : null;
+    if (!turn) this.passiveTexts.delete(sessionID);
 
     const notifyTask = this.shouldNotify('taskCompleted');
     const notifyErrors = this.shouldNotify('errors');
+
+    if (turn) {
+      if (!turn.chatId || !this.bot) return;
+      const texts = plainFromMarkdown(
+        Array.from(turn.texts.values())
+          .map((t) => String(t))
+          .filter((t) => t.trim())
+          .join('\n\n')
+          .trim()
+      );
+
+      if (turn.statusMessageId) {
+        try {
+          await this.bot.api.deleteMessage(turn.chatId, turn.statusMessageId);
+        } catch {}
+      }
+
+      const kb = this.buildMiniAppKeyboard();
+      const extra = kb ? { reply_markup: kb } : null;
+
+      if (outcome === 'failed') {
+        const errLine = `❌ Ошибка выполнения OpenCode: ${plainFromMarkdown(formatStructuredError(error))}`;
+        if (notifyErrors && notifyTask && texts) await this.sendLong(turn.chatId, `${texts}\n\n${errLine}`, extra);
+        else if (notifyErrors) await this.sendLong(turn.chatId, errLine, extra);
+        else if (notifyTask && texts) await this.sendLong(turn.chatId, texts, extra);
+      } else if (outcome === 'interrupted') {
+        if (!notifyTask) return;
+        await this.sendLong(turn.chatId, texts ? `${texts}\n\n⏹ Выполнение прервано.` : '⏹ Выполнение прервано.', extra);
+      } else if (notifyTask) {
+        if (texts) await this.sendLong(turn.chatId, texts, extra);
+        else await this.sendLong(turn.chatId, '✅ OpenCode завершил выполнение, но текстового ответа нет.', extra);
+      }
+      return;
+    }
+
+    // Завершение сессии, запущенной не из Telegram (WebApp, OpenCode Desktop/CLI,
+    // любая другая сессия активного проекта): уведомляем владельца в Telegram.
+    if (!this.isRunning()) return;
+    if (!(await this.isSessionRelevant(sessionID))) return;
+    const chatId = this.chatId;
+    if (!chatId) return;
+
+    let texts = plainFromMarkdown(
+      passiveMap
+        ? Array.from(passiveMap.values()).map((t) => String(t)).filter((t) => t.trim()).join('\n\n').trim()
+        : ''
+    );
+    if (!texts) texts = plainFromMarkdown(await this.fetchRecentAssistantText(sessionID));
+    let title = '';
+    try {
+      const ses = await this.oc.getSession(sessionID);
+      if (ses && ses.title) title = `«${truncate(oneLine(ses.title), 80)}»`;
+    } catch {}
+    const label = title || sessionID;
     const kb = this.buildMiniAppKeyboard();
     const extra = kb ? { reply_markup: kb } : null;
 
     if (outcome === 'failed') {
-      const errLine = `❌ Ошибка выполнения OpenCode: ${formatStructuredError(error)}`;
-      if (notifyErrors && notifyTask && texts) await this.sendLong(turn.chatId, `${texts}\n\n${errLine}`, extra);
-      else if (notifyErrors) await this.sendLong(turn.chatId, errLine, extra);
-      else if (notifyTask && texts) await this.sendLong(turn.chatId, texts, extra);
+      const errLine = `❌ Ошибка выполнения OpenCode (${label}): ${plainFromMarkdown(formatStructuredError(error))}`;
+      if (notifyErrors && notifyTask && texts) await this.sendLong(chatId, `${texts}\n\n${errLine}`, extra);
+      else if (notifyErrors) await this.sendLong(chatId, errLine, extra);
+      else if (notifyTask && texts) await this.sendLong(chatId, `💬 Сессия ${label}\n\n${texts}`, extra);
     } else if (outcome === 'interrupted') {
       if (!notifyTask) return;
-      await this.sendLong(turn.chatId, texts ? `${texts}\n\n⏹ Выполнение прервано.` : '⏹ Выполнение прервано.', extra);
+      const body = texts ? `⏹ Сессия ${label}: выполнение прервано.\n\n${texts}` : `⏹ Сессия ${label}: выполнение прервано.`;
+      await this.sendLong(chatId, body, extra);
     } else if (notifyTask) {
-      if (texts) await this.sendLong(turn.chatId, texts, extra);
-      else await this.sendLong(turn.chatId, '✅ OpenCode завершил выполнение, но текстового ответа нет.', extra);
+      if (texts) await this.sendLong(chatId, `💬 Сессия ${label}\n\n${texts}`, extra);
+      else await this.sendLong(chatId, `✅ Сессия ${label}: OpenCode завершил выполнение, но текстового ответа нет.`, extra);
     }
   }
 
-  /** Уведомление об ошибке генерации/сессии OpenCode. */
+  /** Уведомление об ошибке генерации/сессии OpenCode (только для своих сессий). */
   async notifyOpenCodeError(error, sessionID = null) {
     if (!this.shouldNotify('errors')) return;
+    if (sessionID && !(await this.isSessionRelevant(sessionID))) return;
     const chatId = this.chatId;
     if (!chatId || !this.isRunning()) return;
     const sid = sessionID ? ` (${sessionID})` : '';
-    const text = truncate(`❌ Ошибка OpenCode${sid}: ${formatStructuredError(error)}`, 3700);
+    const text = truncate(`❌ Ошибка OpenCode${sid}: ${plainFromMarkdown(formatStructuredError(error))}`, 3700);
     await this.sendPlain(chatId, text);
   }
 
@@ -1535,7 +1662,12 @@ export class BridgeBot {
     const chatId = this.chatId;
     if (!chatId) return;
     const data = d && typeof d === 'object' ? d : {};
-    const id = data.id || data.requestID || null;
+    const sessionID = data.sessionID || (data.form && data.form.sessionID) || null;
+    if (!(await this.isSessionRelevant(sessionID))) return;
+    // Ключ дедупликации: id вызова инструмента (question tool) → id запроса/формы.
+    // Так дублирующие события question.asked и form.created по одному вопросу дают одно уведомление.
+    const toolId = data.metadata && data.metadata.tool && (data.metadata.tool.id || data.metadata.tool.callID);
+    const id = toolId || data.id || data.requestID || null;
     if (id) {
       const key = String(id);
       if (this.userInputSeen.has(key)) return;
@@ -1599,6 +1731,7 @@ export class BridgeBot {
       return;
     }
     if (!this.shouldNotify('permissions')) return;
+    if (!(await this.isSessionRelevant(d.sessionID))) return;
     const chatId = this.chatId;
     if (!chatId) return;
     const existing = this.store.state.pendingPermissions[d.id];
@@ -1639,6 +1772,10 @@ export class BridgeBot {
       return;
     }
     if (!this.shouldNotify('permissions')) {
+      cleanup();
+      return;
+    }
+    if (!(await this.isSessionRelevant(d.sessionID))) {
       cleanup();
       return;
     }
@@ -1746,7 +1883,7 @@ export class BridgeBot {
     try {
       const list = await this.oc.listPendingPermissions(dir);
       for (const req of list) {
-        if (req?.id) await this.onPermissionAsked(req);
+        if (req?.id && (await this.isSessionRelevant(req.sessionID))) await this.onPermissionAsked(req);
       }
     } catch (err) {
       this.log('DEBUG', 'syncPendingPermissions: ' + errorText(err));

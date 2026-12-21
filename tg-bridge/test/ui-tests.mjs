@@ -1441,8 +1441,64 @@ try {
       const host = document.getElementById('formHost');
       return host.classList.contains('hidden') && !host.querySelector('.form-card');
     }, [], 8000, 'форма исчезла после ответа');
-    await waitForFn(() => document.getElementById('btnStop').classList.contains('hidden') && (document.getElementById('msgList')?.textContent || '').includes('ui-question-ok'), [], 120000, 'ход продолжился после ответа на вопрос');
+    await waitForFn(() => document.getElementById('btnStop').classList.contains('hidden') && Array.from(document.querySelectorAll('#msgList .msg.assistant .md')).some((el) => (el.textContent || '').includes('ui-question-ok')), [], 120000, 'ход продолжился после ответа на вопрос');
     log('   question: карточка, варианты, свой ответ, ответ и продолжение хода работают');
+  });
+
+  await test('Ответ: уровень размышлений, tok/s, копирование; выбор папки проекта с созданием папки', async () => {
+    await waitForFn(() => document.querySelectorAll('#msgList .msg.assistant').length >= 1, [], 5000, 'есть ответы ассистента');
+    const meta = await page.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll('#msgList .msg.assistant'));
+      const last = rows[rows.length - 1];
+      const foot = last ? last.querySelector('.msg-foot') : null;
+      return {
+        foot: (foot?.textContent || '').trim(),
+        hasCopy: Boolean(foot?.querySelector('.msg-copy')),
+      };
+    });
+    assert.match(meta.foot, /Размышления:/, 'футер показывает уровень размышлений: ' + meta.foot);
+    assert.match(meta.foot, /tok\/s/, 'футер показывает токены в секунду: ' + meta.foot);
+    assert.equal(meta.hasCopy, true, 'есть кнопка копирования ответа');
+    await page.evaluate(() => {
+      window.__metaCopied = null;
+      try {
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__metaCopied = t; } }, configurable: true });
+      } catch (e) {}
+    });
+    const clicked = await page.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll('#msgList .msg.assistant'));
+      const last = rows[rows.length - 1];
+      const btn = last ? last.querySelector('.msg-copy') : null;
+      const text = last ? Array.from(last.querySelectorAll('.md')).map((el) => el.textContent || '').join('\n\n').trim() : '';
+      if (!btn) return { ok: false, text };
+      btn.click();
+      return { ok: true, text };
+    });
+    assert.equal(clicked.ok, true, 'кнопка копирования нажата');
+    assert.ok(clicked.text.length > 0, 'у последнего ответа есть текст');
+    await waitForFn(() => Boolean(window.__metaCopied), [], 3000, 'текст ответа скопирован');
+    const copied = await page.evaluate(() => window.__metaCopied);
+    assert.equal(String(copied || '').trim(), clicked.text, 'скопирован текст выбранного ответа');
+
+    // Выбор папки проекта: создаём новую папку в выбранном каталоге через тот же файловый API, что и «Файлы ПК»
+    await page.click('#ocMenuBtn');
+    await waitForFn(() => document.getElementById('drawer').getAttribute('aria-hidden') === 'false', [], 3000, 'drawer открыт');
+    await sleep(520);
+    await page.evaluate(() => document.getElementById('btnNewProjectFolder').click());
+    await waitForFn(() => Boolean(document.getElementById('fpList')) && document.getElementById('fpPath').textContent.length > 0, [], 5000, 'пикер папки открыт');
+    const newName = `ui-new-${TS}`;
+    await page.type('#fpNewName', newName);
+    await page.click('#fpCreate');
+    await waitForFn((n) => (document.getElementById('fpPath')?.textContent || '').endsWith(n), [newName], 5000, 'новая папка создана и открыта');
+    const createdPath = await page.$eval('#fpPath', (el) => el.textContent);
+    assert.ok(fs.existsSync(createdPath), 'папка реально создана на диске: ' + createdPath);
+    await page.click('#fpCancel');
+    await waitForFn(() => document.getElementById('modalRoot').classList.contains('hidden'), [], 3000, 'пикер закрыт');
+    await sleep(300);
+    await page.click('#drawerCloseBtn');
+    await waitForFn(() => !document.getElementById('drawer').classList.contains('open'), [], 3000, 'drawer закрыт');
+    await fetch(BASE + '/api/fs/delete', { method: 'POST', headers: { 'X-Access-Key': ACCESS_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ path: createdPath, confirm: true }) });
+    log('   ответ: метаданные/копирование и пикер папки проекта работают');
   });
 
   await test('Нет ошибок в консоли браузера (pageerror/console.error)', async () => {

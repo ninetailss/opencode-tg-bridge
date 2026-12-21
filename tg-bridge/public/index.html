@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0A0A0B">
   <meta name="color-scheme" content="dark">
   <title>OpenCode Bridge</title>
@@ -25,7 +25,7 @@
       <img class="login-logo" src="/icons/icon-192.png" alt="OpenCode Bridge">
       <h1 class="login-title">OpenCode Bridge</h1>
       <p class="login-text">Введите ключ доступа <b>WEBAPP_ACCESS_KEY</b> из файла <span class="mono">.env</span> на компьютере.</p>
-      <input id="loginKeyInput" class="input" type="password" placeholder="Ключ доступа (32 символа)" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <input id="loginKeyInput" class="input" type="password" aria-label="Ключ доступа" placeholder="Ключ доступа (32 символа)" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
       <button id="loginBtn" class="btn primary block">Войти</button>
       <div id="loginError" class="login-error"></div>
       <div class="muted small" style="margin-top:12px">Также можно открыть ссылку <span class="mono">/?key=КЛЮЧ</span> — ключ сохранится в защищённой cookie.</div>
@@ -84,8 +84,11 @@
       <footer class="composer">
         <div class="composer-row">
           <div id="agentToggle" class="segmented" role="group" aria-label="Режим агента"></div>
-          <select id="modelSelect" class="select model-select" aria-label="Модель"></select>
-          <select id="variantSelect" class="select variant-select hidden" aria-label="Вариант модели"></select>
+          <select id="modelSelect" class="select model-select" aria-label="Модель" title="Модель"></select>
+          <span id="variantField" class="variant-field hidden" title="Уровень размышлений">
+            <svg class="ico variant-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z"/><path d="M18.5 15l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z"/></svg>
+            <select id="variantSelect" class="select variant-select" aria-label="Уровень размышлений"></select>
+          </span>
         </div>
         <div id="promptQueue" class="prompt-queue hidden" aria-live="polite"></div>
         <div id="promptAttachments" class="prompt-attachments hidden" aria-live="polite"></div>
@@ -94,7 +97,7 @@
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.2 11.6l-8.4 8.4a5.3 5.3 0 0 1-7.5-7.5l8.8-8.8a3.6 3.6 0 0 1 5.1 5.1l-8.8 8.8a1.9 1.9 0 0 1-2.7-2.7l8.1-8.1"/></svg>
           </button>
           <input id="promptAttachInput" class="attach-input" type="file" multiple aria-label="Выбрать файлы для прикрепления" tabindex="-1">
-          <textarea id="promptInput" class="prompt-input" rows="1" placeholder="Сообщение в OpenCode…" enterkeyhint="send" autocomplete="off"></textarea>
+          <textarea id="promptInput" class="prompt-input" rows="1" aria-label="Сообщение в OpenCode" placeholder="Сообщение…" enterkeyhint="send" autocomplete="off"></textarea>
           <button id="btnStop" class="stop-btn hidden" aria-label="Остановить выполнение"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
           <button id="btnSend" class="send-btn send-hidden" aria-label="Отправить" aria-hidden="true" tabindex="-1"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
         </div>
@@ -102,7 +105,7 @@
 
       <!-- Drawer: проекты и сессии -->
       <div id="drawerBackdrop" class="drawer-backdrop"></div>
-      <aside id="drawer" class="drawer" aria-label="Проекты и сессии">
+      <aside id="drawer" class="drawer" aria-label="Проекты и сессии" aria-hidden="true" inert>
         <div class="drawer-head">
           <div class="drawer-title">OpenCode</div>
           <button id="drawerCloseBtn" class="icon-btn" aria-label="Закрыть">
@@ -114,10 +117,11 @@
           <select id="projectSelect" class="select" style="width:100%"></select>
           <div class="row" style="margin-top:8px">
             <button id="btnOpenProjectFolder" class="btn small primary grow" type="button" title="Открыть папку активного проекта во вкладке «Файлы ПК»"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.2l2 2H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/></svg> Открыть папку проекта</button>
-            <button id="btnRefreshProjects" class="btn small" aria-label="Обновить проекты" title="Обновить список проектов">⟳</button>
+            <button id="btnRefreshProjects" class="btn small" aria-label="Обновить проекты" title="Обновить список проектов"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4.5V9h-4.5"/></svg></button>
           </div>
-          <div class="row" style="margin-top:6px">
-            <button id="btnOpenPath" class="btn small grow" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg> Открыть путь…</button>
+          <div class="row" style="margin-top:8px">
+            <button id="btnOpenPath" class="btn small grow" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg> Открыть путь</button>
+            <button id="btnNewProjectFolder" class="btn small grow" type="button" title="Выбрать каталог и создать / выбрать папку проекта"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.2l2 2H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M12 10.5v5M9.5 13h5"/></svg> Новая папка</button>
           </div>
         </div>
         <div class="drawer-section drawer-notify">
@@ -158,7 +162,7 @@
         <div id="fsBookmarks" class="bookmarks"></div>
         <div class="crumbs-row"><div id="fsCrumbs" class="crumbs"></div></div>
         <div class="search-row">
-          <input id="fsFilter" class="search-input" type="search" placeholder="Фильтр по имени в текущей папке…" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <input id="fsFilter" class="search-input" type="search" aria-label="Фильтр файлов по имени" placeholder="Фильтр по имени в текущей папке…" autocomplete="off" autocapitalize="off" spellcheck="false">
           <span id="fsCount" class="muted small"></span>
         </div>
       </div>

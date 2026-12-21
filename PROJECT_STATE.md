@@ -1,0 +1,77 @@
+# PROJECT_STATE — OpenCode TG Bridge
+
+Обновлено: 2026-12-21 (аудит + исправления).
+
+## Что это
+Удалённое управление OpenCode v2.5+ с телефона: Telegram-бот (grammy, whitelist по `ALLOWED_USER_ID`) + встроенный WebApp (PWA / Telegram Mini App) на Express 5, с файловым менеджером ПК, редактором CodeMirror 6, разрешениями/вопросами OpenCode, очередью сообщений и авто-HTTPS-туннелем (cloudflared → SSH Pinggy). Плюс Windows-установщик/панель управления (Inno Setup + локальный мастер на Node).
+
+## Расположение
+- Репозиторий (git): `D:\aiprod\opencodebot` (`tg-bridge/` — зеркало исходников, `opencode-tg-bridge-installer/`, `plugins/tg-autostart.ts`, `scripts/rebuild-all.ps1`).
+- Живой рантайм (источник истины для `rebuild-all.ps1`): `%USERPROFILE%\.config\opencode\tg-bridge\`.
+- Плагин автозапуска: `%USERPROFILE%\.config\opencode\plugins\tg-autostart.ts` (идентичен `plugins/tg-autostart.ts`).
+- Состояние/секреты (не коммитить): `.env`, `state.json`, `bridge.log`, `tg-bridge.pid`, `backups/`.
+- Постоянный MCP проекта (`./opencode.json`): `context7`, `sequential-thinking`, `playwright` — все `disabled: false`.
+
+## Стек
+- Backend: Node.js 20+ ESM, Express 5, grammy, dotenv, https-proxy-agent.
+- Frontend: vanilla JS + CSS (PWA), CodeMirror 6 + highlight.js (esbuild-бандлы `public/vendor/`), service worker.
+- Установщик: Node HTTP-сервер (только `127.0.0.1`, токен запуска), PowerShell/Inno Setup, C# лаунчер.
+
+## Команды
+```powershell
+cd $env:USERPROFILE\.config\opencode\tg-bridge
+npm test              # unit 48 + tunnel 10 + bot 74
+npm run test:ui       # UI E2E 29 (headless Chrome + изолированный мост + реальный OpenCode)
+npm run test:e2e      # реальный бот-цикл (нужен OpenCode)
+node D:\aiprod\opencodebot\opencode-tg-bridge-installer\test\installer-tests.mjs
+powershell -NoProfile -ExecutionPolicy Bypass -File D:\aiprod\opencodebot\scripts\rebuild-all.ps1 -WithUiTests
+```
+Линтера/тайпчекера в проекте нет; синтаксис проверяется `node --check`, сборка фронта — `npm run build:web` (входит в `rebuild-all.ps1`).
+
+## Архитектура (кратко)
+- `src/index.js` — запуск: PID-lock, `.env` watch, HTTP-сервер, SSE-цикл OpenCode, бот, туннель, мягкий перезапуск.
+- `src/webapp.js` — статика PWA, `/healthz`, `/api/*` (авторизация: `X-Access-Key` / `?key=` / HttpOnly-cookie `oc_key` / Telegram `initData` HMAC), SSE `/api/events`, файловый API, формы/разрешения.
+- `src/bot.js` — команды, файловый менеджер в inline-кнопках, разрешения, уведомления, туннель.
+- `src/opencode.js` — REST-клиент OpenCode + бесконечный SSE-цикл с reconnect.
+- `src/tunnel.js` — автозапуск cloudflared/Pinggy, состояние в `store.state.tunnel`.
+- `src/files.js` — файловые операции, бэкапы в `backups/`, лимиты (1 ГБ / 20 000 элементов).
+- `src/store.js` — атомарный `state.json` (tmp+rename), токены путей, pending-режимы.
+- `src/event-hub.js` — SSE-хаб веб-клиентов, heartbeat 15 с.
+- `public/app.js` / `app.css` / `index.html` — WebApp: 2 модуля (OpenCode, Файлы ПК), редактор, очередь, вложения, формы.
+- `opencode-tg-bridge-installer/` — мастер установки/дашборд, `dist/` и `payload/` собираются скриптом.
+
+## Текущее состояние (2026-12-21, раунд 2: WebApp UX + уведомления)
+- WebApp:
+  - `public/app.js` `hydrateLiveFromMessages()` — после reload/реконнекта live-карточка собирается из незавершённого сообщения истории; дублирующее сообщение скрывается; `session.step.started/first-token/ended`, `session.usage.updated` дают модель/уровень размышлений и токены; «Ожидание ответа модели…» — компактная строка внизу только в реальных паузах (не во время стрима и не после блоков навсегда).
+  - Скролл переписан (pin-to-bottom как в OpenCode Desktop): rAF + Resize/MutationObserver; отпускает только явный жест (колесо вверх, свайп вниз, клавиши, скроллбар), возвращается кнопкой «Вниз» или докруткой до низа (≤8px).
+  - Папка проекта: кнопка «Новая папка» в drawer → `openFolderPicker` (навигация, закладки, создание папки через `/api/fs/mkdir`, выбор → `selectProject`), тот же файловый API, что у «Файлы ПК».
+  - Ответ: футер с «Размышления: <вариант|авто> · <N> tok/s» (по `tokens.output` и времени от `firstToken`/`created` до `completed`) и кнопкой «Копировать ответ»; `/api/messages` отдаёт `tokens`, `timing {created, firstToken, completed}`, `ordinal` частей.
+  - Композер: скрытая кнопка отправки не занимает ширину (absolute), placeholder «Сообщение…», короткие имена моделей (`modelDisplayName`), ✦-иконка уровня размышлений, спокойные кнопки; toast под шапкой.
+- Бот:
+  - `bot.js` `isSessionRelevant()` — уведомления о вопросах/формах (`onUserInputRequired`), разрешениях (`onPermissionAsked`, `syncPendingPermissions`) и ошибках (`notifyOpenCodeError`) отправляются только для активной сессии или сессии активного проекта; события чужих проектов (UI-тесты в Temp/opencode, другие проекты OpenCode) игнорируются.
+  - Дедупликация `question.asked` + `form.created` по id вызова инструмента (`metadata.tool.id`).
+  - `taskCompleted`: уведомления о завершении теперь работают для **всех сессий активного проекта**, а не только для промптов из Telegram: `passiveTexts` копит `session.text.ended` для сессий без `turns`; `finalizeTurn` для них берёт текст из `passiveTexts`, при отсутствии — из истории OpenCode (`fetchRecentAssistantText`), добавляет заголовок «Сессия «…»» и кнопку Mini App; `session.idle` — страховка и для пассивных сессий; `taskCompleted=false` подавляет; чужие проекты игнорируются (`isSessionRelevant`).
+- Верификация (2026-12-21): `scripts/rebuild-all.ps1 -WithUiTests` — EXIT=0 (226,6 с); `run-tests` 48/0, `tunnel` 10/0, `bot` 79/0, `installer` 8/8, `ui-tests` 30/0; живой мост PID 22772 (`/healthz` ok, бот @opencodemob_bot запущен).
+
+## Состояние после аудита 2026-12-21 (раунд 1)
+- Тесты до правок: `npm test` ✅ (48/10/74), installer-tests ✅ 8, `npm run test:ui` — прогон 1: 28/29 (флейк смены модели), прогон 2: 29/29.
+- Исправлено:
+  - `webapp.js`: временные вложения удаляются в `finally` и при ошибке OpenCode; проверка длины промпта до чтения файлов; файловый поток скачивания закрывается при обрыве клиента; `/api/fs/bookmarks` отдаёт имена иконок (`home/desktop/folder/settings`).
+  - `files.js`: ошибки валидации путей/операций получили HTTP-статусы 400/409 (раньше 500).
+  - `public/app.js`: гонка SSE `session.model.selected` с локальным выбором модели (`modelPushPending`, откат UI по бэкенду при ошибке); `renderToolHtml` — live tool-блок всегда `defaultOpen` (флейк быстрого `read`); emoji-иконки заменены на SVG; `inert`/`aria-hidden` для закрытого drawer; клавиатурная активация строк файлов/дисков; сессионные бейджи — статус-точки.
+  - `public/index.html`: убран запрет zoom (`maximum-scale=1, user-scalable=no`), добавлены `aria-label` полям, иконка refresh — SVG.
+  - `public/app.css`: контраст `--muted-2` → `#86868C`; `:focus-visible` для полей; без gradient/glow/uppercase-лейблов; размеры мелких кнопок увеличены; статус-точки сессий.
+  - `opencode-tg-bridge-installer/installer/public/app.css`: тот же unslop/a11y-проход (плоские поверхности, без glow/uppercase, focus-visible, контраст).
+  - `test/run-tests.js`: регрессии на удаление вложений при успехе/ошибке, имена иконок закладок, 400 на пустой путь.
+- Верификация раунда 1 (2026-12-21): `scripts/rebuild-all.ps1 -WithUiTests` — EXIT=0 (203,3 с); run-tests 48/0, tunnel 10/0, bot 74/0, installer 8/8, ui-tests 29/0; живой мост PID 16016 → 23476.
+- Исправленные флейки UI-тестов: смена модели (SSE `session.model.selected` vs локальный выбор → `modelPushPending`), свёрнутый live tool-блок быстрого инструмента (`defaultOpen = live || ...`).
+
+## Инварианты
+- Личные файлы (`.env`, `backups/`, `bridge.log`, `state.json`, `tg-bridge.pid`, `.autostart.lock`) не попадают в `payload/`, `dist/` и git.
+- Перед перезаписью/удалением файлов ПК создаётся бэкап в `tg-bridge/backups/`.
+- Бот отвечает только `ALLOWED_USER_ID`; все `/api/*` требуют ключ или подписанный Telegram `initData`.
+- `payload/` и `dist/` — только через `scripts/rebuild-all.ps1` (или `Build-Portable.ps1`).
+
+## Ссылки
+- Obsidian: `Projects/OpenCode TG Bridge/` — карточка, `Architecture.md`, `IPC Contracts.md`, `Flow.canvas`, `Audit.md`.
+- DevLog: `DevLog/2026-12-21 OpenCode TG Bridge — аудит и исправления.md`.

@@ -1276,6 +1276,113 @@ await test('userInputRequired: событие form.created (question tool) с п
   assert.equal(messagesSentSince(beforeDup).length, 0, 'дубликат form.created игнорируется');
 });
 
+await test('userInputRequired: шум из чужих сессий/проектов игнорируется, свой проект уведомляет', async () => {
+  setNotify({ userInputRequired: true, onlyWhenWebAppClosed: false });
+  store.state.activeProjectDir = PROJECT_DIR;
+  store.state.activeSessionId = 'ses_p1_0';
+  const before = api.calls.length;
+  // Сессия другого проекта (например, UI-тесты или другой проект на ПК) — уведомлять нельзя
+  await bridgeBot.handleEvent({
+    type: 'form.created',
+    data: { form: { id: 'frm_foreign', sessionID: 'ses_p2_0', title: 'Questions', metadata: { kind: 'question', tool: { id: 'call_foreign' } }, fields: [{ key: 'q0', title: 'Чужой вопрос', type: 'string', options: [{ value: 'A', label: 'A' }] }] } },
+  });
+  await bridgeBot.handleEvent({ type: 'question.asked', data: { id: 'q_foreign', sessionID: 'ses_p2_0', question: 'Чужой вопрос 2' } });
+  await sleep(80);
+  assert.equal(messagesSentSince(before).length, 0, 'уведомления из чужого проекта не отправляются');
+  // Сессия активного проекта — уведомление отправляется
+  await bridgeBot.handleEvent({
+    type: 'form.created',
+    data: { form: { id: 'frm_own_project', sessionID: 'ses_p1_1', title: 'Questions', metadata: { kind: 'question', tool: { id: 'call_own' } }, fields: [{ key: 'q0', title: 'Свой вопрос', type: 'string', options: [{ value: 'A', label: 'A' }] }] } },
+  });
+  await sleep(80);
+  const sent = messagesSentSince(before);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].payload.text, /Свой вопрос/);
+});
+
+await test('userInputRequired: question.asked + form.created по одному вызову инструмента не дублируются', async () => {
+  setNotify({ userInputRequired: true, onlyWhenWebAppClosed: false });
+  store.state.activeProjectDir = PROJECT_DIR;
+  store.state.activeSessionId = 'ses_p1_0';
+  const before = api.calls.length;
+  await bridgeBot.handleEvent({ type: 'question.asked', data: { id: 'q_dup_tool', sessionID: 'ses_p1_0', metadata: { tool: { id: 'call_dup_same' } }, questions: [{ header: 'Дубль', question: 'Один раз?' }] } });
+  await bridgeBot.handleEvent({ type: 'form.created', data: { form: { id: 'frm_dup_tool', sessionID: 'ses_p1_0', title: 'Questions', metadata: { kind: 'question', tool: { id: 'call_dup_same' } }, fields: [{ key: 'q0', title: 'Дубль', type: 'string' }] } } });
+  await sleep(80);
+  assert.equal(messagesSentSince(before).length, 1, 'одно уведомление на один вызов question');
+});
+
+await test('permission.asked и session.error из чужого проекта не уведомляют', async () => {
+  setNotify({ permissions: true, errors: true, onlyWhenWebAppClosed: false });
+  store.state.activeProjectDir = PROJECT_DIR;
+  store.state.activeSessionId = 'ses_p1_0';
+  const before = api.calls.length;
+  await bridgeBot.handleEvent({ type: 'permission.asked', data: { id: 'per_foreign', sessionID: 'ses_p2_0', action: 'bash', resources: ['rm -rf /tmp/x'] } });
+  await bridgeBot.handleEvent({ type: 'session.error', data: { sessionID: 'ses_p2_0', error: { message: 'чужой сбой' } } });
+  await sleep(900);
+  assert.equal(messagesSentSince(before).length, 0, 'чужие разрешения и ошибки не шлются');
+  assert.equal(store.state.pendingPermissions.per_foreign, undefined);
+  setNotify(DEFAULT_NOTIFY);
+});
+
+await test('taskCompleted: завершение сессии не из Telegram (WebApp/ПК) в активном проекте уведомляет', async () => {
+  setNotify({ taskCompleted: true, errors: true, onlyWhenWebAppClosed: false });
+  store.state.activeProjectDir = PROJECT_DIR;
+  store.state.activeSessionId = 'ses_p1_0';
+  bridgeBot.turns.clear();
+  bridgeBot.passiveTexts.clear();
+  const before = api.calls.length;
+  await bridgeBot.handleEvent({ type: 'session.execution.started', data: { sessionID: 'ses_p1_1' } });
+  await bridgeBot.handleEvent({ type: 'session.text.ended', data: { sessionID: 'ses_p1_1', assistantMessageID: 'm_passive', ordinal: 0, text: 'ответ из WebApp' } });
+  await bridgeBot.handleEvent({ type: 'session.execution.succeeded', data: { sessionID: 'ses_p1_1' } });
+  await sleep(80);
+  const sent = messagesSentSince(before).filter((c) => c.payload.text && c.payload.text.includes('ответ из WebApp'));
+  assert.equal(sent.length, 1, 'должно прийти одно уведомление о завершении');
+  assert.match(sent[0].payload.text, /Сессия/);
+  assert.ok(buttonsOf(sent[0]).some((b) => /Открыть Mini App/.test(b.text || '')));
+  assert.equal(bridgeBot.passiveTexts.has('ses_p1_1'), false);
+  // taskCompleted=false подавляет пассивные уведомления
+  setNotify({ taskCompleted: false });
+  const beforeOff = api.calls.length;
+  await bridgeBot.handleEvent({ type: 'session.execution.started', data: { sessionID: 'ses_p1_3' } });
+  await bridgeBot.handleEvent({ type: 'session.text.ended', data: { sessionID: 'ses_p1_3', assistantMessageID: 'm_off', ordinal: 0, text: 'не должно уйти' } });
+  await bridgeBot.handleEvent({ type: 'session.execution.succeeded', data: { sessionID: 'ses_p1_3' } });
+  await sleep(60);
+  assert.equal(messagesSentSince(beforeOff).length, 0);
+  setNotify(DEFAULT_NOTIFY);
+});
+
+await test('taskCompleted: пассивное завершение — fallback из истории; чужие сессии не уведомляют', async () => {
+  setNotify({ taskCompleted: true, errors: true, onlyWhenWebAppClosed: false });
+  store.state.activeProjectDir = PROJECT_DIR;
+  store.state.activeSessionId = 'ses_p1_0';
+  bridgeBot.turns.clear();
+  const origList = stub.listMessages;
+  stub.listMessages = async (sid) => sid === 'ses_p1_2'
+    ? { items: [
+        { id: 'm2', type: 'assistant', content: [{ type: 'text', text: 'fallback из истории' }] },
+        { id: 'm1', type: 'user', content: [{ type: 'text', text: 'вопрос' }] },
+      ], cursor: null }
+    : { items: [], cursor: null };
+  try {
+    const before = api.calls.length;
+    await bridgeBot.handleEvent({ type: 'session.execution.succeeded', data: { sessionID: 'ses_p1_2' } });
+    await sleep(80);
+    const sent = messagesSentSince(before);
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].payload.text, /fallback из истории/);
+    // чужая сессия (другой проект) — тишина
+    const beforeForeign = api.calls.length;
+    await bridgeBot.handleEvent({ type: 'session.execution.started', data: { sessionID: 'ses_p2_0' } });
+    await bridgeBot.handleEvent({ type: 'session.text.ended', data: { sessionID: 'ses_p2_0', assistantMessageID: 'm_f', ordinal: 0, text: 'чужой ответ' } });
+    await bridgeBot.handleEvent({ type: 'session.execution.succeeded', data: { sessionID: 'ses_p2_0' } });
+    await sleep(80);
+    assert.equal(messagesSentSince(beforeForeign).length, 0, 'сессия другого проекта не уведомляет');
+    setNotify(DEFAULT_NOTIFY);
+  } finally {
+    stub.listMessages = origList;
+  }
+});
+
 await test('onlyWhenWebAppClosed: при активном SSE-клиенте WebApp уведомления не шлются', async () => {
   setNotify({ onlyWhenWebAppClosed: true, userInputRequired: true, errors: true });
   const prevProvider = bridgeBot.getWebAppClientCount;

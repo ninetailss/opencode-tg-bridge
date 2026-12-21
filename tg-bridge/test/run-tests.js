@@ -88,6 +88,35 @@ await test('splitMessage: режет по переводу строки, есл�
   assert.ok(chunks[0].endsWith('\n'));
   assert.equal(chunks.join(''), text);
 });
+await test('plainFromMarkdown: чистит разметку ответа модели для Telegram', () => {
+  const md = [
+    '## Проверка `bot.js`',
+    '',
+    '**Важно**: _готово_ и ~~старое~~, [ссылка](https://example.com).',
+    '',
+    '- пункт 1',
+    '- [x] сделано',
+    '',
+    '| Приоритет | Проблема | Статус |',
+    '| --- | --- | --- |',
+    '| Важно | `passiveTexts` не работал | Исправлено |',
+    '',
+    '```js',
+    'const x = a ** b; // ## не трогаем',
+    '```',
+  ].join('\n');
+  const plain = fmt.plainFromMarkdown(md);
+  assert.ok(!/^#{1,6}\s/m.test(plain), 'нет заголовков: ' + plain);
+  const nonCodeLines = plain.split('\n').filter((l) => !l.includes('const x ='));
+  assert.ok(!nonCodeLines.some((l) => /\*\*|__|`/.test(l)), 'нет маркеров вне кода: ' + plain);
+  assert.ok(plain.includes('Проверка bot.js'));
+  assert.ok(plain.includes('Важно') && plain.includes('passiveTexts не работал'));
+  assert.ok(plain.includes('• Важно') && plain.includes('Статус: Исправлено'), 'таблица преобразована: ' + plain);
+  assert.ok(plain.includes('const x = a ** b; // ## не трогаем'), 'код сохранён как есть');
+  assert.ok(plain.includes('✓ сделано'), 'чекбокс');
+  assert.ok(plain.includes('ссылка (https://example.com)'));
+  assert.equal(fmt.plainFromMarkdown(''), '');
+});
 
 // ---------------------------------------------------------------------------
 console.log('\n[files]');
@@ -380,6 +409,10 @@ const stubOc = {
     const rec = { sid, text };
     if (Array.isArray(files) && files.length) rec.files = files;
     calls.prompt.push(rec);
+    if (calls.promptFailNext) {
+      calls.promptFailNext = false;
+      throw new Error('fake prompt failure');
+    }
     return { id: 'msg_1' };
   },
   async interrupt() {
@@ -622,6 +655,14 @@ await test('/api/messages нормализует сообщения', async () =
   assert.match(r.json.messages[1].diffs[0].patch, /\+new line/);
   assert.equal(r.json.messages[1].parts[3].files[0].additions, 1);
   assert.equal(r.json.messages[1].tools[1].name, 'edit');
+  // Метаданные ответа для футера WebApp (уровень размышлений/токены в секунду) и ordinal частей
+  assert.equal(r.json.messages[1].tokens.output, 200);
+  assert.equal(r.json.messages[1].tokens.reasoning, 50);
+  assert.equal(r.json.messages[1].tokens.total, 6350);
+  assert.deepEqual(r.json.messages[1].timing, { created: 11, firstToken: null, completed: null });
+  assert.equal(r.json.messages[1].parts[0].ordinal, 0);
+  assert.equal(r.json.messages[1].parts[1].ordinal, 0);
+  assert.equal(r.json.messages[1].parts[4].ordinal, 1);
   assert.equal(r.json.messages[2].outcome, 'succeeded');
   // Компактный режим для WebApp: без дублирования tools/text/reasoning, части на месте
   const rc = await jfetch('/api/messages?sessionID=ses_test&compact=1', { headers: { 'X-Access-Key': ACCESS_KEY } });
@@ -675,6 +716,25 @@ await test('/api/attachments/upload + /api/prompt: вложения переда
   assert.equal(last.files.length, 1);
   assert.equal(last.files[0].name, 'заметка.txt');
   assert.equal(last.files[0].uri, 'data:text/plain;base64,' + Buffer.from('hello attach').toString('base64'));
+  // Временный файл вложения удаляется сразу после успешной отправки в OpenCode
+  const attachDir = path.join(os.tmpdir(), 'tg-bridge-attachments');
+  assert.equal(fs.existsSync(path.join(attachDir, j.id)), false, 'временный файл вложения удалён после отправки');
+  // Ошибка OpenCode не должна оставлять временный файл вложения на диске
+  const upFail = await fetch(BASE + '/api/attachments/upload?name=fail.txt&mime=text/plain', {
+    method: 'POST',
+    headers: { ...H, 'Content-Type': 'application/octet-stream' },
+    body: Buffer.from('fail attach'),
+  });
+  const jf = await upFail.json();
+  assert.equal(fs.existsSync(path.join(attachDir, jf.id)), true, 'вложение сохранено во временной папке');
+  calls.promptFailNext = true;
+  const failedPrompt = await jfetch('/api/prompt', {
+    method: 'POST',
+    headers: { ...H, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'ошибка', attachments: [{ id: jf.id, name: jf.name, mime: jf.mime }] }),
+  });
+  assert.equal(failedPrompt.status, 500);
+  assert.equal(fs.existsSync(path.join(attachDir, jf.id)), false, 'временный файл вложения удалён и при ошибке');
   const bad = await jfetch('/api/prompt', {
     method: 'POST',
     headers: { ...H, 'Content-Type': 'application/json' },
@@ -930,7 +990,10 @@ await test('/api/fs/bookmarks, create, duplicate, rename, delete (с backup) и 
   assert.equal(bm.status, 200);
   const ids = bm.json.bookmarks.map((b) => b.id);
   assert.ok(ids.includes('home') && ids.includes('desktop') && ids.includes('projects') && ids.includes('opencode'));
+  assert.deepEqual(bm.json.bookmarks.map((b) => b.icon), ['home', 'desktop', 'folder', 'settings']);
   assert.equal(typeof bm.json.isWindows, 'boolean');
+  const noPath = await jfetch('/api/projects/select', { method: 'POST', headers: H, body: JSON.stringify({ directory: '' }) });
+  assert.equal(noPath.status, 400, 'пустой путь — ошибка валидации 400, а не 500');
 
   const file = path.join(fd, 'note.txt');
   const cr = await jfetch('/api/fs/create', { method: 'POST', headers: H, body: JSON.stringify({ path: file, content: 'начало' }) });

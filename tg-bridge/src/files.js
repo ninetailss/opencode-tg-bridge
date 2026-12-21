@@ -23,13 +23,20 @@ export function isWindows() {
   return process.platform === 'win32';
 }
 
+/** Ошибка валидации пользовательского ввода с HTTP-статусом для веб-API. */
+function inputError(message, status = 400) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
 /** Разворачивает ~, снимает кавычки, приводит к абсолютному пути. */
 export function expandUserPath(input) {
   let s = String(input ?? '').trim();
   if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
     s = s.slice(1, -1).trim();
   }
-  if (!s) throw new Error('Путь не указан');
+  if (!s) throw inputError('Путь не указан');
   if (s === '~') s = os.homedir();
   else if (s.startsWith('~/') || s.startsWith('~\\')) s = path.join(os.homedir(), s.slice(2));
   return path.resolve(s);
@@ -284,8 +291,8 @@ export async function readForTelegram(inputPath) {
   const p = expandUserPath(inputPath);
   const st = await fsp.stat(p);
   const name = path.basename(p) || 'file';
-  if (st.isDirectory()) throw new Error('Это папка. Используйте /files, чтобы открыть её.');
-  if (!st.isFile()) throw new Error('Это не обычный файл');
+  if (st.isDirectory()) throw inputError('Это папка. Используйте /files, чтобы открыть её.');
+  if (!st.isFile()) throw inputError('Это не обычный файл');
   if (st.size > MAX_TG_FILE) {
     return { kind: 'too_large', path: p, name, size: st.size };
   }
@@ -384,7 +391,7 @@ export async function writeFileSafe(inputPath, data, { append = false } = {}) {
     if (!err || err.code !== 'ENOENT') throw err;
   }
   if (existing && existing.isDirectory()) {
-    throw new Error('По этому пути находится папка — записать файл нельзя');
+    throw inputError('По этому пути находится папка — записать файл нельзя');
   }
   await fsp.mkdir(path.dirname(p), { recursive: true });
   let backup = null;
@@ -427,7 +434,7 @@ export async function mkdirSafe(inputPath) {
   const existing = await statOrNull(p);
   if (existing) {
     if (existing.isDirectory()) return { path: p, created: false, existed: true };
-    throw new Error('По этому пути уже существует файл');
+    throw inputError('По этому пути уже существует файл', 409);
   }
   await fsp.mkdir(p, { recursive: true });
   return { path: p, created: true, existed: false };
@@ -441,20 +448,20 @@ export async function movePath(fromInput, toInput) {
   const src = expandUserPath(fromInput);
   const dst = expandUserPath(toInput);
   const srcStat = await fsp.lstat(src);
-  if (isRootPath(src)) throw new Error('Нельзя переместить корень диска');
-  if (samePath(src, dst)) throw new Error('Источник и назначение совпадают');
+  if (isRootPath(src)) throw inputError('Нельзя переместить корень диска');
+  if (samePath(src, dst)) throw inputError('Источник и назначение совпадают');
   const dstStat = await statOrNull(dst);
   let target = dst;
   if (dstStat && dstStat.isDirectory()) target = path.join(dst, path.basename(src));
-  if (samePath(src, target)) throw new Error('Источник и назначение совпадают');
+  if (samePath(src, target)) throw inputError('Источник и назначение совпадают');
   if (srcStat.isDirectory() && (isSubPath(target, src) || samePath(target, src))) {
-    throw new Error('Нельзя переместить папку внутрь самой себя');
+    throw inputError('Нельзя переместить папку внутрь самой себя');
   }
   const targetStat = await statOrNull(target);
   let backup = null;
   if (targetStat) {
-    if (targetStat.isDirectory()) throw new Error('Назначение уже существует (папка): ' + target);
-    if (srcStat.isDirectory()) throw new Error('Нельзя заменить файл папкой: ' + target);
+    if (targetStat.isDirectory()) throw inputError('Назначение уже существует (папка): ' + target, 409);
+    if (srcStat.isDirectory()) throw inputError('Нельзя заменить файл папкой: ' + target, 409);
     backup = await backupPath(target, { tag: 'before-overwrite' });
     await fsp.unlink(target);
   }
@@ -476,20 +483,20 @@ export async function copyPath(fromInput, toInput) {
   const src = expandUserPath(fromInput);
   const dst = expandUserPath(toInput);
   const srcStat = await fsp.lstat(src);
-  if (isRootPath(src)) throw new Error('Нельзя скопировать корень диска');
-  if (samePath(src, dst)) throw new Error('Источник и назначение совпадают');
+  if (isRootPath(src)) throw inputError('Нельзя скопировать корень диска');
+  if (samePath(src, dst)) throw inputError('Источник и назначение совпадают');
   const dstStat = await statOrNull(dst);
   let target = dst;
   if (dstStat && dstStat.isDirectory()) target = path.join(dst, path.basename(src));
-  if (samePath(src, target)) throw new Error('Источник и назначение совпадают');
+  if (samePath(src, target)) throw inputError('Источник и назначение совпадают');
   if (srcStat.isDirectory() && (isSubPath(target, src) || samePath(target, src))) {
-    throw new Error('Нельзя скопировать папку внутрь самой себя');
+    throw inputError('Нельзя скопировать папку внутрь самой себя');
   }
   const targetStat = await statOrNull(target);
   let backup = null;
   if (targetStat) {
-    if (targetStat.isDirectory()) throw new Error('Назначение уже существует (папка): ' + target);
-    if (srcStat.isDirectory()) throw new Error('Нельзя заменить файл папкой: ' + target);
+    if (targetStat.isDirectory()) throw inputError('Назначение уже существует (папка): ' + target, 409);
+    if (srcStat.isDirectory()) throw inputError('Нельзя заменить файл папкой: ' + target, 409);
     backup = await backupPath(target, { tag: 'before-overwrite' });
     await fsp.unlink(target);
   }
@@ -502,10 +509,10 @@ export async function copyPath(fromInput, toInput) {
 export async function deletePath(inputPath) {
   const p = expandUserPath(inputPath);
   const st = await fsp.lstat(p);
-  if (isRootPath(p)) throw new Error('Нельзя удалить корень диска');
+  if (isRootPath(p)) throw inputError('Нельзя удалить корень диска');
   const stats = await treeStats(p);
   if (st.isDirectory() && (stats.bytes > DIR_BACKUP_MAX_BYTES || stats.entries > DIR_BACKUP_MAX_ENTRIES || stats.truncated)) {
-    throw new Error(
+    throw inputError(
       `Папка слишком большая для безопасного резервного копирования (${humanSize(stats.bytes)}, ${stats.entries} эл.). Удаление отменено.`
     );
   }
@@ -529,7 +536,7 @@ export async function deletePath(inputPath) {
 export async function previewDelete(inputPath) {
   const p = expandUserPath(inputPath);
   const st = await fsp.lstat(p);
-  if (isRootPath(p)) throw new Error('Нельзя удалить корень диска');
+  if (isRootPath(p)) throw inputError('Нельзя удалить корень диска');
   const stats = await treeStats(p);
   const isDir = st.isDirectory();
   const tooBigForBackup = isDir && (stats.bytes > DIR_BACKUP_MAX_BYTES || stats.entries > DIR_BACKUP_MAX_ENTRIES || stats.truncated);

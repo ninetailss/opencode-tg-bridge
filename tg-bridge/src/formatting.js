@@ -92,3 +92,107 @@ export function formatDuration(ms) {
   if (hours < 24) return `${hours} ч ${min % 60} мин`;
   return `${Math.floor(hours / 24)} дн ${hours % 24} ч`;
 }
+
+/**
+ * Превращает Markdown ответа модели в читаемый чистый текст для Telegram.
+ * Бот отправляет сообщения без parse_mode, поэтому сырые ##, **, ` и таблицы выглядят мусором.
+ * Содержимое код-блоков и инлайн-кода сохраняется как есть (без окружающих маркеров).
+ */
+export function plainFromMarkdown(input) {
+  let s = String(input ?? '').replace(/\r\n?/g, '\n');
+  if (!s.trim()) return '';
+
+  // 1) Код-блоки → плейсхолдеры (защищаем их содержимое от чистки разметки)
+  const codeBlocks = [];
+  const holdCode = (_m, code) => {
+    codeBlocks.push(String(code).replace(/\n+$/, ''));
+    return `\u0000CODE${codeBlocks.length - 1}\u0000`;
+  };
+  s = s.replace(/```[^\n`]*\n?([\s\S]*?)```/g, holdCode);
+  s = s.replace(/```[^\n`]*\n?([\s\S]*)$/g, holdCode);
+
+  // 2) Инлайн-код → плейсхолдеры
+  const inlineCode = [];
+  s = s.replace(/`([^`\n]+)`/g, (_m, code) => {
+    inlineCode.push(String(code));
+    return `\u0000INL${inlineCode.length - 1}\u0000`;
+  });
+
+  // 3) Таблицы → читаемые списки с подписями колонок
+  const lines = s.split('\n');
+  const out = [];
+  const isTableSep = (l) =>
+    /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(l) ||
+    /^\s*\|\s*:?-{3,}:?\s*\|?\s*$/.test(l);
+  const splitRow = (l) => {
+    let t = l.trim();
+    if (t.startsWith('|')) t = t.slice(1);
+    if (t.endsWith('|')) t = t.slice(0, -1);
+    return t.split('|').map((c) => c.trim());
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      const header = splitRow(line).map((h) => (/^:?-{3,}:?$/.test(h) ? '' : h));
+      i += 2;
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim() !== '') {
+        const cells = splitRow(lines[i]);
+        const nonEmpty = cells.filter((c) => c && !/^:?-{3,}:?$/.test(c));
+        if (nonEmpty.length) {
+          if (cells.length <= 2) {
+            const parts = cells
+              .map((val, c) => (val ? (header[c] ? `${header[c]}: ${val}` : val) : ''))
+              .filter(Boolean);
+            if (parts.length) out.push('• ' + parts.join(' — '));
+          } else {
+            const rest = [];
+            for (let c = 1; c < cells.length; c++) {
+              const val = cells[c];
+              if (!val || /^:?-{3,}:?$/.test(val)) continue;
+              rest.push('  ' + (header[c] ? header[c] + ': ' : '') + val);
+            }
+            out.push('• ' + (cells[0] || '') + (rest.length ? '\n' + rest.join('\n') : ''));
+          }
+        }
+        i++;
+      }
+      i--;
+      out.push('');
+      continue;
+    }
+    out.push(line);
+  }
+  s = out.join('\n');
+
+  // 4) Заголовки, разделители, цитаты, списки, чекбоксы
+  s = s.replace(/^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/gm, '$1');
+  s = s.replace(/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/gm, '');
+  s = s.replace(/^\s{0,3}>\s?/gm, '');
+  s = s.replace(/^(\s*)[-*+]\s+\[([ xX])\]\s+/gm, (_m, ind, ch) => `${ind}${ch.toLowerCase() === 'x' ? '✓' : '☐'} `);
+  s = s.replace(/^(\s*)[-*+]\s+/gm, '$1• ');
+  s = s.replace(/<br\s*\/?>/gi, '\n');
+
+  // 5) Ссылки и картинки
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_m, alt, url) => (alt ? `${alt} (${url})` : url));
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, '$1 ($2)');
+
+  // 6) Инлайн-выделение
+  s = s.replace(/\*\*\*([^*\n]+)\*\*\*/g, '$1');
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, '$1');
+  s = s.replace(/__([^_\n]+)__/g, '$1');
+  s = s.replace(/~~([^~\n]+)~~/g, '$1');
+  s = s.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1$2');
+  s = s.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1$2');
+  s = s.replace(/\*{2,}/g, '');
+
+  // 7) Возвращаем код
+  s = s.replace(/\u0000INL(\d+)\u0000/g, (_m, idx) => inlineCode[Number(idx)] ?? '');
+  s = s.replace(/\u0000CODE(\d+)\u0000/g, (_m, idx) => {
+    const code = codeBlocks[Number(idx)] ?? '';
+    return code ? `\n${code}\n` : '';
+  });
+
+  // 8) Лишние пустые строки (хвостовые пробелы строк не трогаем — текст ответа сохраняем как есть)
+  s = s.replace(/\n{3,}/g, '\n\n');
+  return s.trim();
+}

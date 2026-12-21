@@ -173,16 +173,20 @@ export function normalizeAssistantMessage(m) {
   const diffs = [];
   const textParts = [];
   const reasoningParts = [];
+  let textOrdinal = 0;
+  let reasoningOrdinal = 0;
   for (const p of content) {
     if (!p || !p.type) continue;
     if (p.type === 'text') {
       if (typeof p.text === 'string' && p.text) {
-        parts.push({ type: 'text', text: p.text.slice(0, 80000) });
+        // ordinal нумеруем по типу части — он совпадает с ordinal в SSE-событиях
+        // (session.text.* / session.reasoning.*) и нужен для гидратации live-сообщения.
+        parts.push({ type: 'text', text: p.text.slice(0, 80000), ordinal: textOrdinal++ });
         textParts.push(p.text);
       }
     } else if (p.type === 'reasoning') {
       if (typeof p.text === 'string' && p.text) {
-        parts.push({ type: 'reasoning', text: p.text.slice(0, 80000), time: p.time || null });
+        parts.push({ type: 'reasoning', text: p.text.slice(0, 80000), time: p.time || null, ordinal: reasoningOrdinal++ });
         reasoningParts.push(p.text);
       }
     } else if (p.type === 'tool') {
@@ -848,10 +852,20 @@ export function createWebApp({ store, oc, restartBridge, log, getStartedAt, even
       } else if (m.type === 'assistant') {
         const norm = normalizeAssistantMessage(m);
         if (norm.parts.length) {
+          const tokens = m.tokens && typeof m.tokens === 'object' ? normalizeTokenCounts(m.tokens) : null;
+          const timing = m.time && typeof m.time === 'object'
+            ? {
+                created: Number(m.time.created) || null,
+                firstToken: Number(m.time.firstToken) || null,
+                completed: Number(m.time.completed) || null,
+              }
+            : null;
           const row = {
             id: m.id,
             type: 'assistant',
             time: m.time?.completed || m.time?.created || null,
+            timing,
+            tokens,
             agent: m.agent || null,
             model: m.model || null,
             finish: m.finish || null,
@@ -963,34 +977,38 @@ export function createWebApp({ store, oc, restartBridge, log, getStartedAt, even
 
   api.post('/prompt', ah(async (req, res) => {
     const text = String(req.body?.text ?? '').trim();
-    const attachments = await buildPromptAttachments(req.body?.attachments);
-    if (!text && !attachments.files.length) throw httpError(400, 'Пустой текст');
     if (text.length > MAX_PROMPT_LEN) throw httpError(413, 'Слишком длинный промпт');
-    let sessionID = req.body?.sessionID ? String(req.body.sessionID) : store.state.activeSessionId;
-    let created = false;
-    const agent = req.body?.agent ? String(req.body.agent) : undefined;
-    const model = normalizeModelRef(req.body?.model) || undefined;
-    if (!sessionID) {
-      let directory = store.state.activeProjectDir;
-      if (!directory) {
-        const loc = await oc.resolveLocation();
-        directory = loc?.project?.canonical || loc?.directory || os.homedir();
+    const attachments = await buildPromptAttachments(req.body?.attachments);
+    try {
+      if (!text && !attachments.files.length) throw httpError(400, 'Пустой текст');
+      let sessionID = req.body?.sessionID ? String(req.body.sessionID) : store.state.activeSessionId;
+      let created = false;
+      const agent = req.body?.agent ? String(req.body.agent) : undefined;
+      const model = normalizeModelRef(req.body?.model) || undefined;
+      if (!sessionID) {
+        let directory = store.state.activeProjectDir;
+        if (!directory) {
+          const loc = await oc.resolveLocation();
+          directory = loc?.project?.canonical || loc?.directory || os.homedir();
+        }
+        const titleSource = text || attachments.files.map((f) => f.name).join(', ') || 'Вложения';
+        const ses = await oc.createSession({ directory, title: truncate(oneLine(titleSource), 60), agent, model });
+        sessionID = ses.id;
+        created = true;
+        store.update((s) => {
+          s.activeSessionId = sessionID;
+          s.activeProjectDir = ses.location?.directory || directory;
+        });
+      } else if (agent || model) {
+        if (agent) await oc.switchAgent(sessionID, agent);
+        if (model) await oc.switchModel(sessionID, model);
       }
-      const titleSource = text || attachments.files.map((f) => f.name).join(', ') || 'Вложения';
-      const ses = await oc.createSession({ directory, title: truncate(oneLine(titleSource), 60), agent, model });
-      sessionID = ses.id;
-      created = true;
-      store.update((s) => {
-        s.activeSessionId = sessionID;
-        s.activeProjectDir = ses.location?.directory || directory;
-      });
-    } else if (agent || model) {
-      if (agent) await oc.switchAgent(sessionID, agent);
-      if (model) await oc.switchModel(sessionID, model);
+      await oc.prompt(sessionID, text, attachments.files.length ? attachments.files : undefined);
+      res.json({ ok: true, sessionID, created });
+    } finally {
+      // Временные вложения удаляем в любом случае, чтобы не копить файлы при ошибках OpenCode
+      for (const p of attachments.paths) { await fsp.unlink(p).catch(() => {}); }
     }
-    await oc.prompt(sessionID, text, attachments.files.length ? attachments.files : undefined);
-    for (const p of attachments.paths) { fsp.unlink(p).catch(() => {}); }
-    res.json({ ok: true, sessionID, created });
   }));
 
   api.post('/interrupt', ah(async (req, res) => {
@@ -1091,10 +1109,10 @@ export function createWebApp({ store, oc, restartBridge, log, getStartedAt, even
       } catch {}
     }
     const raw = [
-      { id: 'home', label: 'Домой', icon: '🏠', path: home },
-      { id: 'desktop', label: 'Рабочий стол', icon: '🖥️', path: desktop },
-      { id: 'projects', label: 'Проекты', icon: '📁', path: projectsDir || home },
-      { id: 'opencode', label: '~/.config/opencode', icon: '⚙️', path: path.join(home, '.config', 'opencode') },
+      { id: 'home', label: 'Домой', icon: 'home', path: home },
+      { id: 'desktop', label: 'Рабочий стол', icon: 'desktop', path: desktop },
+      { id: 'projects', label: 'Проекты', icon: 'folder', path: projectsDir || home },
+      { id: 'opencode', label: '~/.config/opencode', icon: 'settings', path: path.join(home, '.config', 'opencode') },
     ];
     const bookmarks = raw.map((b) => ({ ...b, exists: fs.existsSync(b.path) }));
     res.json({ ok: true, platform: process.platform, isWindows: process.platform === 'win32', homeDir: home, bookmarks });
@@ -1139,6 +1157,10 @@ export function createWebApp({ store, oc, restartBridge, log, getStartedAt, even
       stream.on('error', (err) => {
         if (!res.headersSent) res.status(500).json({ ok: false, error: err.message });
         else res.destroy(err);
+      });
+      // Обрыв соединения клиентом не должен оставлять файловый дескриптор открытым
+      res.on('close', () => {
+        if (!stream.destroyed) stream.destroy();
       });
       stream.pipe(res);
       return;

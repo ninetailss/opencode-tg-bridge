@@ -145,10 +145,38 @@
     tool: '<path d="M14.5 6.5a4 4 0 0 0-5.2 5.2L4 17l3 3 5.3-5.3a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/>',
     spark: '<path d="M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z"/><path d="M18.5 15l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z"/>',
     lock: '<rect x="4.5" y="10" width="15" height="10.5" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>',
+    home: '<path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M9.5 20.5v-6h5v6"/>',
+    desktop: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18"/>',
+    trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5"/>',
+    download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>',
+    upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14"/>',
+    folderOpen: '<path d="M3.5 8V6.5A2 2 0 0 1 5.5 4.5h3.2l2 2H17a2 2 0 0 1 2 2V10"/><path d="M3.5 10h17l-1.8 8.2a1.8 1.8 0 0 1-1.8 1.3H6.1a1.8 1.8 0 0 1-1.8-1.3z"/>',
+    copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>',
+    box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
+    save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    shield: '<path d="M12 3.5l7 2.8v5.4c0 4.2-2.8 7.3-7 8.8-4.2-1.5-7-4.6-7-8.8V6.3z"/><path d="M9 12l2.2 2.2L15.2 10"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8"/><circle cx="12" cy="16.8" r="0.6" fill="currentColor"/>',
+    alert: '<path d="M12 4l8.5 15h-17z"/><path d="M12 10v4.5"/><circle cx="12" cy="16.8" r="0.6" fill="currentColor"/>',
+    pin: '<path d="M20 11.5l-7.8 7.8a4.6 4.6 0 0 1-6.5-6.5l8-8a3 3 0 0 1 4.3 4.3l-8 8a1.4 1.4 0 0 1-2-2l7.2-7.2"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    refresh: '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4.5V9h-4.5"/>',
+    smartphone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M10.5 18h3"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    folderPlus: '<path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.2l2 2H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M12 10.5v5M9.5 13h5"/>',
+    arrowUp: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   };
   function svgIcon(name, cls) {
     const body = SVG_PATHS[name] || SVG_PATHS.file;
     return '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+  }
+  // Иконки закладок приходят с сервера именами (home/desktop/folder/settings); старые эмодзи тоже поддерживаем
+  const BOOKMARK_ICON_ALIASES = { '🏠': 'home', '🖥️': 'desktop', '🖥': 'desktop', '📁': 'folder', '⚙️': 'settings', '⚙': 'settings' };
+  function bookmarkIcon(icon) {
+    const name = SVG_PATHS[icon] ? icon : (BOOKMARK_ICON_ALIASES[icon] || 'folder');
+    return svgIcon(name);
   }
   function fileIcon(name) {
     const e = extOf(name);
@@ -165,6 +193,12 @@
   function prettyProvider(id) {
     const map = { 'opencode-go': 'OpenCode Go', opencode: 'OpenCode', anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', openrouter: 'OpenRouter' };
     return map[id] || id;
+  }
+  // Короткое имя модели для узкого селекта в композере: убираем только длинный числовой суффикс версии
+  function modelDisplayName(name, id) {
+    let s = String(name || id || '').trim();
+    s = s.replace(/\s+\d{3,4}$/, '');
+    return s || String(id || '');
   }
   function debounce(fn, ms) { let t = null; return function () { const args = arguments; clearTimeout(t); t = setTimeout(() => fn.apply(null, args), ms); }; }
 
@@ -239,6 +273,7 @@
       defaultModel: null,
       modelSelection: null,
       variantSelection: '',
+      modelPushPending: 0,
       sessions: [],
       sessionsDirectory: null,
       nextCursor: null,
@@ -386,6 +421,32 @@
     toastTimer = setTimeout(() => { el.className = ''; }, kind === 'err' ? 4200 : 2600);
   }
 
+  async function copyTextToClipboard(text) {
+    const value = String(text == null ? '' : text);
+    if (!value) return false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(value);
+        return true;
+      }
+    } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, value.length);
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
   let modalResolve = null;
   function openModal(html, setup) {
     return new Promise((resolve) => {
@@ -460,7 +521,7 @@
   function showActionSheet(opts) {
     let items = '';
     (opts.actions || []).forEach((a, i) => {
-      items += '<button class="sheet-item' + (a.danger ? ' danger' : '') + '" type="button" data-action="' + i + '"' + (a.disabled ? ' disabled' : '') + '><span class="s-ico">' + esc(a.icon || '•') + '</span><span>' + esc(a.label) + '</span></button>';
+      items += '<button class="sheet-item' + (a.danger ? ' danger' : '') + '" type="button" data-action="' + i + '"' + (a.disabled ? ' disabled' : '') + '><span class="s-ico">' + (a.iconHtml || esc(a.icon || '•')) + '</span><span>' + esc(a.label) + '</span></button>';
     });
     const html =
       '<div class="modal-title">' + esc(opts.title || '') + '</div>' +
@@ -665,11 +726,32 @@
     return '<span class="status-badge run"><span class="spinner"></span>' + (live ? 'выполняется' : esc(status)) + '</span>';
   }
 
+  function parseToolInput(tool) {
+    if (!tool) return null;
+    if (tool.input && typeof tool.input === 'object') return tool.input;
+    if (typeof tool.input === 'string' && tool.input.trim()) {
+      try { return JSON.parse(tool.input); } catch (e) { return { raw: tool.input }; }
+    }
+    if (typeof tool.inputText === 'string' && tool.inputText.trim()) {
+      try { return JSON.parse(tool.inputText); } catch (e) { return { raw: tool.inputText }; }
+    }
+    return null;
+  }
+  function toolHint(tool) {
+    const input = parseToolInput(tool);
+    if (!input || typeof input !== 'object') return '';
+    const raw = input.filePath || input.path || input.file || input.pattern || input.query || input.command || input.cmd || input.url || input.description || input.raw || '';
+    let text = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!text) return '';
+    if (/[\\/]/.test(text) && !/^[a-z]+:\/\//i.test(text)) text = basename(text);
+    return text.length > 40 ? text.slice(0, 39) + '…' : text;
+  }
   function toolSummaryInnerHtml(tool, live) {
     const files = Array.isArray(tool.files) ? tool.files : [];
-    const stats = files.length ? ' · ' + files.length + ' ' + (files.length === 1 ? 'файл' : 'файлов') : '';
+    const stats = files.length ? '<span class="tool-stats"> · ' + files.length + ' ' + (files.length === 1 ? 'файл' : 'файлов') + '</span>' : '';
+    const hint = toolHint(tool);
     return '<span>' + toolIcon(tool.name) + '</span>' +
-      '<span class="part-summary-text">' + esc(tool.name || 'tool') + stats + '</span>' +
+      '<span class="part-summary-text"><span class="tool-name">' + esc(tool.name || 'tool') + '</span>' + (hint ? '<span class="tool-hint">' + esc(hint) + '</span>' : '') + stats + '</span>' +
       toolBadgeHtml(tool, live);
   }
 
@@ -703,7 +785,9 @@
     const status = tool.status || 'unknown';
     const files = Array.isArray(tool.files) ? tool.files : [];
     const live = Boolean(opts && opts.live);
-    const defaultOpen = files.length > 0 || status === 'error' || status === 'failed' || status === 'running' || status === 'streaming';
+    // В live-сообщении инструмент раскрыт по умолчанию всегда: быстрый инструмент может
+    // завершиться (status=completed) ещё до первого рендера и иначе схлопнулся бы.
+    const defaultOpen = live || files.length > 0 || status === 'error' || status === 'failed' || status === 'running' || status === 'streaming';
     const open = partOpenAttr(key, defaultOpen);
     return '<details class="part tool" data-part-id="' + esc(key) + '" data-key="' + esc(key) + '" data-status="' + esc(status) + '"' + open + '>' +
       '<summary>' + toolSummaryInnerHtml(tool, live) + '</summary>' +
@@ -727,13 +811,90 @@
   // =========================================================================
   // Рендер сообщений OpenCode
   // =========================================================================
+  function tokenSummary(t) {
+    if (!t || typeof t !== 'object') return null;
+    const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+    const cache = t.cache && typeof t.cache === 'object' ? t.cache : {};
+    const input = num(t.input);
+    const output = num(t.output);
+    const reasoning = num(t.reasoning);
+    const cacheRead = num(cache.read !== undefined ? cache.read : t.cacheRead);
+    const cacheWrite = num(cache.write !== undefined ? cache.write : t.cacheWrite);
+    return { input, output, reasoning, cacheRead, cacheWrite, total: input + output + reasoning + cacheRead + cacheWrite };
+  }
+  function assistantPlainText(m) {
+    if (!m) return '';
+    const parts = Array.isArray(m.parts) ? m.parts : [];
+    const texts = parts.filter((p) => p && p.type === 'text' && p.text).map((p) => p.text);
+    if (texts.length) return texts.join('\n\n').trim();
+    return String(m.text || '').trim();
+  }
+  function reasoningLabelFor(m) {
+    const op = state.opencode;
+    const model = (m && m.model) || null;
+    if (!model) return '';
+    const found = (op.models || []).find((x) => x && x.providerID === model.providerID && x.id === (model.id || model.modelID));
+    const hasVariants = Boolean(found && Array.isArray(found.variants) && found.variants.length);
+    let variant = model.variant ? String(model.variant) : '';
+    const sesModel = op.session && op.session.model;
+    if (!variant && sesModel && sesModel.providerID === model.providerID && sesModel.id === model.id) variant = String(sesModel.variant || '');
+    if (!variant) return '';
+    if (variant === 'default') return hasVariants ? 'авто' : '';
+    return variant;
+  }
+  function tokensPerSecond(m) {
+    const tok = tokenSummary(m && m.tokens);
+    const tm = m && m.timing;
+    if (!tok || !tok.output || !tm) return null;
+    const created = Number(tm.created) || 0;
+    const firstToken = Number(tm.firstToken) || 0;
+    const completed = Number(tm.completed) || 0;
+    if (!created || !completed || completed <= created) return null;
+    // Скорость генерации считаем от первого токена (без TTFT), если он есть и интервал заметный
+    let start = created;
+    if (firstToken > created && firstToken < completed && completed - firstToken >= 50) start = firstToken;
+    return tok.output / ((completed - start) / 1000);
+  }
+  function formatSpeed(tps) {
+    if (!Number.isFinite(tps) || tps <= 0) return '';
+    if (tps >= 100) return Math.round(tps) + ' tok/s';
+    return (Math.round(tps * 10) / 10).toFixed(1).replace(/\.0$/, '') + ' tok/s';
+  }
+  function tokenTitle(m) {
+    const t = tokenSummary(m && m.tokens);
+    if (!t) return '';
+    const parts = ['input: ' + t.input, 'output: ' + t.output, 'reasoning: ' + t.reasoning, 'cache: ' + t.cacheRead + '/' + t.cacheWrite];
+    if (m && m.cost != null && Number.isFinite(Number(m.cost))) parts.push('cost: $' + Number(m.cost).toFixed(4));
+    return parts.join(' · ');
+  }
+  function assistantFootHtml(m, opts) {
+    if (!m) return '';
+    const live = Boolean(opts && opts.live);
+    const speed = formatSpeed(tokensPerSecond(m));
+    const reasoning = reasoningLabelFor(m);
+    const text = assistantPlainText(m);
+    const bits = [];
+    if (reasoning) bits.push('<span class="msg-meta-item">Размышления: ' + esc(reasoning) + '</span>');
+    if (speed) bits.push('<span class="msg-meta-item" title="' + esc(tokenTitle(m)) + '">' + esc(speed) + '</span>');
+    if (!bits.length && !text) return '';
+    let html = '<div class="msg-foot' + (bits.length ? '' : ' no-meta') + '">';
+    if (bits.length) html += '<span class="msg-meta">' + bits.join('<span class="meta-dot">·</span>') + '</span>';
+    if (text) {
+      const attr = live ? 'data-copy-live="1"' : 'data-copy-msg="' + esc(m.id || '') + '"';
+      html += '<button class="msg-copy" type="button" ' + attr + ' aria-label="Копировать ответ" title="Копировать ответ">' + svgIcon('copy') + '<span class="msg-copy-label">Копировать</span></button>';
+    }
+    return html + '</div>';
+  }
   function assistantHeadHtml(model, agent, time, isLive) {
-    const modelLabel = model && model.id ? (esc(model.providerID || '') + '/' + esc(model.id)) : '';
-    const parts = ['<span class="avatar">OC</span>'];
-    if (agent) parts.push('<span class="agent-name">' + esc(agent) + '</span><span class="meta-dot">·</span>');
-    if (modelLabel) parts.push('<span>' + modelLabel + '</span><span class="meta-dot">·</span>');
-    parts.push('<span>' + esc(time || (isLive ? 'сейчас' : '')) + '</span>');
-    return '<div class="msg-head">' + parts.join('') + '</div>';
+    const parts = [];
+    if (agent) parts.push('<span class="agent-name">' + esc(agent) + '</span>');
+    if (model && model.id) {
+      const full = (model.providerID ? model.providerID + '/' : '') + model.id;
+      parts.push('<span class="model-name" title="' + esc(full) + '">' + esc(model.id) + '</span>');
+    }
+    const t = time || (isLive ? 'сейчас' : '');
+    if (t) parts.push('<span class="msg-time-inline">' + esc(t) + '</span>');
+    return '<div class="msg-head">' + parts.join('<span class="meta-dot">·</span>') + '</div>';
   }
 
   // ---- Инкрементальный рендер сообщений (дифф по message.id / part.id) ----
@@ -889,6 +1050,9 @@
     if (m.type === 'assistant') {
       const parts = Array.isArray(m.parts) ? m.parts : [];
       if (!parts.some((p) => p && (p.type === 'text' || p.type === 'reasoning' || p.type === 'tool'))) return null;
+      // Сообщение, которое сейчас зеркалится в live-карточке, не дублируем в истории
+      const live = state.opencode.live;
+      if (live && live.assistantIds && m.id && live.assistantIds.has(m.id)) return null;
       return { key: 'a:' + (m.id || ('i' + idx)), type: 'assistant', id: m.id, m };
     }
     if (m.type === 'idle') {
@@ -956,6 +1120,8 @@
       row.querySelector('.msg-head').innerHTML = headHtml;
       row.__headSig = headHtml;
       reconcileParts(row.querySelector('.msg-body'), historyPartDescs(m));
+      row.__footSig = '';
+      updateHistoryRowFoot(row, m);
     } else {
       row.className = 'msg-row';
       const inner = document.createElement('div');
@@ -963,12 +1129,26 @@
       inner.style.cssText = spec.type === 'idle'
         ? 'width:100%;text-align:center;padding:2px 0'
         : 'width:100%;text-align:center;white-space:pre-wrap';
-      if (spec.type === 'idle') inner.textContent = m.outcome === 'failed' ? '✗ выполнение завершилось с ошибкой' : '■ выполнение прервано';
+      if (spec.type === 'idle') inner.textContent = outcomeNoticeText(m.outcome);
       else inner.textContent = m.text || '';
       row.appendChild(inner);
     }
     markRowEnter(row);
     return row;
+  }
+
+  function updateHistoryRowFoot(row, m) {
+    const msgEl = row.querySelector('.msg.assistant');
+    if (!msgEl) return;
+    const footHtml = assistantFootHtml(m);
+    if (row.__footSig === footHtml) return;
+    row.__footSig = footHtml;
+    const old = msgEl.querySelector('.msg-foot');
+    if (old) old.remove();
+    if (!footHtml) return;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = footHtml.trim();
+    if (tpl.content.firstElementChild) msgEl.appendChild(tpl.content.firstElementChild);
   }
 
   function updateHistoryRow(row, spec) {
@@ -992,13 +1172,15 @@
         row.__headSig = headHtml;
       }
       reconcileParts(row.querySelector('.msg-body'), historyPartDescs(m));
+      updateHistoryRowFoot(row, m);
     } else {
       const inner = row.firstElementChild;
-      const text = spec.type === 'idle'
-        ? (m.outcome === 'failed' ? '✗ выполнение завершилось с ошибкой' : '■ выполнение прервано')
-        : (m.text || '');
+      const text = spec.type === 'idle' ? outcomeNoticeText(m.outcome) : (m.text || '');
       if (inner && inner.textContent !== text) inner.textContent = text;
     }
+  }
+  function outcomeNoticeText(outcome) {
+    return outcome === 'failed' ? 'Выполнение завершилось с ошибкой' : 'Выполнение прервано';
   }
 
   function renderMessages() {
@@ -1063,11 +1245,15 @@
     liveDom = {
       host: liveEl,
       root: root,
+      msg: root.querySelector('.msg.assistant'),
       head: root.querySelector('.msg-head'),
       body: root.querySelector('.msg-body'),
       parts: root.querySelector('.live-parts'),
       headSig: '',
+      footSig: '',
+      foot: null,
       waiting: null,
+      waitingText: '',
       notice: null,
     };
     return liveDom;
@@ -1086,22 +1272,65 @@
     }
     const dom = ensureLiveDom();
     if (!dom) return;
-    const agent = op.session && op.session.agent ? op.session.agent : (op.selectedAgent || op.defaultAgent);
-    const headHtml = assistantHeadHtml(op.session && op.session.model, agent, '', true);
+    const headModel = live.model || (op.session && op.session.model);
+    const agent = live.agent || (op.session && op.session.agent ? op.session.agent : (op.selectedAgent || op.defaultAgent));
+    const headHtml = assistantHeadHtml(headModel, agent, '', true);
     if (dom.headSig !== headHtml) {
       dom.head.innerHTML = headHtml;
       dom.headSig = headHtml;
     }
     const descs = liveDescriptors(live);
     reconcileParts(dom.parts, descs);
-    const needWaiting = descs.length === 0 && op.running && !live.finished;
-    if (needWaiting) {
-      if (!dom.waiting) dom.waiting = makeEl('<div class="live-waiting"><span class="pulse-dot"></span><span>Ожидание ответа модели…</span></div>');
+
+    // Статус ожидания: показываем только когда модель реально ждёт (не во время стрима).
+    // При наличии частей это компактная строка внизу live-карточки, а не отдельный блок.
+    let waitText = '';
+    if (op.running && !live.finished && !live.streaming) {
+      const activeTool = [...live.parts].reverse().find((p) => p && p.type === 'tool' && (p.status === 'running' || p.status === 'streaming'));
+      if (activeTool) waitText = 'Выполняется ' + (activeTool.name || 'инструмент') + '…';
+      else waitText = 'Ожидание ответа модели…';
+    }
+    if (waitText) {
+      if (!dom.waiting) {
+        dom.waiting = makeEl('<div class="live-waiting"><span class="pulse-dot"></span><span class="live-waiting-text"></span></div>');
+        dom.waitingText = '';
+      }
+      const compact = descs.length > 0;
+      dom.waiting.classList.toggle('compact', compact);
+      if (dom.waitingText !== waitText) {
+        dom.waitingText = waitText;
+        const textEl = dom.waiting.querySelector('.live-waiting-text');
+        if (textEl) textEl.textContent = waitText;
+      }
       if (dom.waiting.parentNode !== dom.body) dom.body.appendChild(dom.waiting);
     } else if (dom.waiting) {
       dom.waiting.remove();
       dom.waiting = null;
+      dom.waitingText = '';
     }
+
+    // Футер live-карточки: уровень размышлений, tok/s (после шага), копирование ответа
+    const liveTokens = live.lastStep && live.lastStep.tokens ? live.lastStep.tokens : null;
+    const liveTiming = live.lastStep ? { created: live.lastStep.startedAt, firstToken: live.lastStep.firstToken || null, completed: live.lastStep.completedAt } : null;
+    const textParts = live.parts.filter((p) => p && p.type === 'text' && p.text).map((p) => ({ type: 'text', text: p.text }));
+    const footHtml = assistantFootHtml({ id: 'live', model: headModel, tokens: liveTokens, timing: liveTiming, cost: live.lastStep ? live.lastStep.cost : null, parts: textParts }, { live: true });
+    if (dom.footSig !== footHtml) {
+      dom.footSig = footHtml;
+      if (!footHtml) {
+        if (dom.foot) { dom.foot.remove(); dom.foot = null; }
+      } else {
+        if (!dom.foot || !dom.foot.isConnected) {
+          const tpl = document.createElement('template');
+          tpl.innerHTML = footHtml.trim();
+          dom.foot = tpl.content.firstElementChild;
+          if (dom.msg) dom.msg.appendChild(dom.foot);
+        } else {
+          dom.foot.outerHTML = footHtml;
+          dom.foot = dom.msg ? dom.msg.querySelector('.msg-foot') : null;
+        }
+      }
+    }
+
     const errText = live.finished && live.outcome === 'failed' && live.errorText ? live.errorText : '';
     if (errText) {
       if (!dom.notice) {
@@ -1109,7 +1338,7 @@
         dom.notice.className = 'banner err';
         dom.notice.style.margin = '6px 0 0';
       }
-      const next = '❌ ' + errText;
+      const next = errText;
       if (dom.notice.textContent !== next) dom.notice.textContent = next;
       if (dom.notice.parentNode !== dom.body) dom.body.appendChild(dom.notice);
     } else if (dom.notice) {
@@ -1134,14 +1363,23 @@
     $('ocEmpty').classList.toggle('hidden', !empty);
   }
 
-  // ---- Скролл: прилипание к низу, кнопка «Вниз» ----
-  // Прилипание работает как «хвост» в OpenCode Desktop: пока пользователь у нижнего края,
-  // каждый кадр (rAF-цикл по мере роста контента) удерживает scrollTop в самом низу.
-  // Не ждём окончания ввода/тапов и не отключаем прилипание из-за роста контента.
-  const PIN_BOTTOM_TOLERANCE = 56;
-  const PIN_REPIN_THRESHOLD = 28;
+  // ---- Скролл: прилипание к низу как в OpenCode Desktop ----
+  // Пока лента «приклеена» к низу, любой рост контента (стриминг, рендер, картинки, клавиатура)
+  // удерживает scrollTop в самом низу через rAF-цикл + ResizeObserver/MutationObserver.
+  // Прилипание отпускает только явное намерение пользователя уйти вверх: колесо вверх, свайп
+  // пальцем вниз (к старым сообщениям), клавиши вверх/PageUp/Home или перетаскивание скроллбара.
+  // Возврат к низу — кнопкой «Вниз» либо ручной прокруткой до самого низа (dist <= REPIN_EPS).
+  const PIN_EPS = 2;           // px: считаем «внизу»
+  const REPIN_EPS = 8;         // px: насколько близко к низу нужно докрутить, чтобы снова прилипнуть
+  const USER_INTENT_MS = 600;  // окно «пользователь сам скроллит» после явного жеста
   let pinLoopRaf = 0;
   let pinLoopUntil = 0;
+  function distFromBottom(el) {
+    return el ? el.scrollHeight - el.scrollTop - el.clientHeight : 0;
+  }
+  function markUserScrollIntent() {
+    state.opencode.userScrollIntentUntil = Date.now() + USER_INTENT_MS;
+  }
   function updateScrollDownUi() {
     const btn = $('scrollDownBtn');
     if (!btn) return;
@@ -1162,22 +1400,25 @@
     const el = $('messages');
     if (!el) return;
     el.scrollTop = el.scrollHeight;
-    state.opencode.lastScrollTop = el.scrollTop;
+    const op = state.opencode;
+    op.lastPinTop = el.scrollTop;
+    op.lastScrollTop = el.scrollTop;
   }
   function pinTick() {
     pinLoopRaf = 0;
     const el = $('messages');
     const op = state.opencode;
     if (!el || !op.isPinnedToBottom) return;
-    if (el.scrollHeight - el.scrollTop - el.clientHeight > 0.5) {
+    if (distFromBottom(el) > 0.5) {
       el.scrollTop = el.scrollHeight;
-      op.lastScrollTop = el.scrollTop;
     }
-    if (Date.now() < pinLoopUntil) pinLoopRaf = requestAnimationFrame(pinTick);
+    op.lastPinTop = el.scrollTop;
+    op.lastScrollTop = el.scrollTop;
+    if (op.isPinnedToBottom && Date.now() < pinLoopUntil) pinLoopRaf = requestAnimationFrame(pinTick);
   }
   function schedulePinToBottom() {
     if (!state.opencode.isPinnedToBottom) return;
-    pinLoopUntil = Math.max(pinLoopUntil, Date.now() + 700);
+    pinLoopUntil = Math.max(pinLoopUntil, Date.now() + 600);
     if (!pinLoopRaf) pinLoopRaf = requestAnimationFrame(pinTick);
   }
   function scrollToBottom(force) {
@@ -1391,9 +1632,11 @@
     const op = state.opencode;
     const selEl = $('modelSelect');
     const varEl = $('variantSelect');
+    const varField = $('variantField') || varEl;
     if (!op.models.length) {
       selEl.innerHTML = '<option value="">Модель недоступна</option>';
-      varEl.classList.add('hidden');
+      selEl.title = '';
+      varField.classList.add('hidden');
       return;
     }
     const cur = op.modelSelection;
@@ -1408,40 +1651,63 @@
       for (const m of list) {
         const val = JSON.stringify([m.providerID, m.id]);
         const selected = cur && cur.providerID === m.providerID && cur.id === m.id ? ' selected' : '';
-        html += '<option value="' + esc(val) + '"' + selected + '>' + esc(m.name || m.id) + '</option>';
+        html += '<option value="' + esc(val) + '"' + selected + '>' + esc(modelDisplayName(m.name || m.id, m.id)) + '</option>';
       }
       html += '</optgroup>';
     }
     selEl.innerHTML = html;
-    // Варианты модели
+    const curObj = cur ? op.models.find((m) => m.providerID === cur.providerID && m.id === cur.id) : null;
+    selEl.title = curObj ? (curObj.name || curObj.id) : '';
+    // Варианты модели (уровень размышлений)
     const obj = currentModelObj();
     const variants = (obj && obj.variants) || [];
     if (variants.length) {
+      varField.classList.remove('hidden');
       varEl.classList.remove('hidden');
       let vh = '<option value="">авто</option>';
       for (const v of variants) vh += '<option value="' + esc(v) + '"' + (op.variantSelection === v ? ' selected' : '') + '>' + esc(v) + '</option>';
       varEl.innerHTML = vh;
       if (op.variantSelection && variants.includes(op.variantSelection)) varEl.value = op.variantSelection;
       else if (!variants.includes(varEl.value)) varEl.value = '';
+      varEl.title = 'Уровень размышлений: ' + (op.variantSelection || 'авто');
     } else {
-      varEl.classList.add('hidden');
+      varField.classList.add('hidden');
       varEl.innerHTML = '';
     }
   }
 
   async function pushSessionModel(ref) {
     const op = state.opencode;
-    if (!op.session) return;
+    if (!op.session) return false;
     const sid = op.session.id;
+    op.modelPushPending = (op.modelPushPending || 0) + 1;
     // Сериализуем запросы смены модели/варианта, чтобы они не обгоняли друг друга
     op.modelPushChain = (op.modelPushChain || Promise.resolve()).catch(() => {}).then(async () => {
       try {
         await api('/api/sessions/model', { method: 'POST', body: { sessionID: sid, model: ref } });
+        return true;
       } catch (err) {
         if (err.status !== 401) toast('Не удалось сменить модель: ' + err.message, 'err');
+        return false;
       }
     });
-    return op.modelPushChain;
+    const ok = await op.modelPushChain;
+    op.modelPushPending = Math.max(0, (op.modelPushPending || 1) - 1);
+    if (!ok && op.session && op.session.id === sid) {
+      // Смена не удалась — возвращаем переключатели к фактической модели сессии на бэкенде
+      try {
+        const res = await api('/api/sessions/' + encodeURIComponent(sid));
+        const s = res.session || res;
+        if (op.session && op.session.id === sid && s && s.model) {
+          op.session.model = s.model;
+          op.modelSelection = { providerID: s.model.providerID, id: s.model.id };
+          op.variantSelection = s.model.variant || '';
+          renderModelSelects();
+          updateHeader();
+        }
+      } catch (e) {}
+    }
+    return ok;
   }
 
   async function onModelSelectChange() {
@@ -1511,8 +1777,11 @@
     }
     host.innerHTML = op.sessions.map((s) => {
       const active = op.session && op.session.id === s.id;
+      const dot = active
+        ? '<span class="session-dot active" title="Активная"></span>'
+        : (s.running ? '<span class="session-dot running" title="Выполняется"></span>' : '<span class="session-dot" title="Ожидает"></span>');
       return '<button class="session-item' + (active ? ' active' : '') + '" type="button" data-session="' + esc(s.id) + '">' +
-        '<span class="session-badge">' + (active ? '✅' : s.running ? '⏳' : '💬') + '</span>' +
+        '<span class="session-badge">' + dot + '</span>' +
         '<span class="session-main"><span class="session-title">' + esc(s.title || 'Без названия') + '</span>' +
         '<span class="session-sub">' + esc(relTime(s.updated)) + ' · ' + esc(s.id.slice(0, 12)) + '…</span></span></button>';
     }).join('');
@@ -1895,15 +2164,23 @@
         if (!op.session || op.session.id !== sid) return { running: false };
         const list = res.messages || [];
         const key = JSON.stringify(list);
-        if (opts.force || key !== op.messagesKey) {
+        const changed = Boolean(opts.force) || key !== op.messagesKey;
+        if (changed) {
           op.messagesKey = key;
           op.messages = list;
-          renderMessages();
         }
         const wasRunning = op.running;
         if (res.running) op.running = true;
         else if (!op.live) op.running = false;
+        // Если ход уже идёт (reload / реконнект / возврат к сессии), поднимаем live-карточку из
+        // незавершённого сообщения истории — тогда нет пустого «Ожидания ответа модели…» и дублей блоков.
+        let hydrated = false;
+        if (res.running) hydrated = hydrateLiveFromMessages();
         if (wasRunning !== op.running) updateRunUi();
+        if (changed || hydrated) {
+          renderMessages();
+          if (hydrated) scheduleLiveRender();
+        }
         if (!op.running && !op.live && op.promptQueue.length && !op.queuePaused) scheduleQueuePump(60);
         op.lastRefreshAt = Date.now();
         return res;
@@ -1940,9 +2217,15 @@
     if (res.running) {
       op.idleProbes = 0;
       if (!op.running) { op.running = true; updateRunUi(); }
-      if (!op.live) {
+      if (!op.live || !op.live.parts.length) {
         ensureLive();
         scheduleLiveRender();
+        // Пробуем восстановить уже полученные части из истории (после reload/реконнекта)
+        const now = Date.now();
+        if (now - (op.lastHydrateRefreshAt || 0) > 2500) {
+          op.lastHydrateRefreshAt = now;
+          refreshMessages({ force: true, silent: true }).catch(() => {});
+        }
       }
       return;
     }
@@ -2119,7 +2402,7 @@
     const title = formIsQuestion(form) ? 'Вопрос от OpenCode' : (form.title || 'Форма OpenCode');
     const sub = formIsQuestion(form) && form.title && form.title !== 'Questions' ? '<div class="form-field-desc">' + esc(form.title) + '</div>' : '';
     return '<div class="form-card" data-form-card="' + esc(form.id) + '">' +
-      '<div class="form-head"><span aria-hidden="true">❓</span> ' + esc(title) + '</div>' + sub +
+      '<div class="form-head">' + svgIcon('help') + ' ' + esc(title) + '</div>' + sub +
       (fields.length ? fields.map((f) => formFieldHtml(form, f, draft)).join('') : '<div class="form-field-desc">Нет полей для ответа.</div>') +
       '<div class="form-actions">' +
       '<button type="button" class="perm-btn primary" data-form-submit="' + esc(form.id) + '">Ответить</button>' +
@@ -2484,12 +2767,25 @@
     }, delay);
   }
 
+  function newLive(startedAt) {
+    return {
+      parts: [], running: true, startedAt: startedAt || Date.now(), finished: false, outcome: null, errorText: null,
+      toolMap: new Map(), names: new Map(), assistantIds: new Set(),
+      model: null, agent: null, streaming: false, stepActive: false, stepStartedAt: 0, currentStepId: null,
+      lastStep: null, usage: null,
+    };
+  }
   function ensureLive() {
     const op = state.opencode;
-    if (!op.live) op.live = { parts: [], running: true, startedAt: Date.now(), finished: false, outcome: null, errorText: null, toolMap: new Map(), names: new Map() };
-    if (!op.live.toolMap) op.live.toolMap = new Map();
-    if (!op.live.names) op.live.names = new Map();
-    return op.live;
+    if (!op.live) op.live = newLive();
+    const live = op.live;
+    if (!live.toolMap) live.toolMap = new Map();
+    if (!live.names) live.names = new Map();
+    if (!live.assistantIds) live.assistantIds = new Set();
+    return live;
+  }
+  function markAssistant(live, id) {
+    if (live && live.assistantIds && id) live.assistantIds.add(id);
   }
   function findLiveTool(live, id) {
     if (!live.toolMap) live.toolMap = new Map();
@@ -2512,6 +2808,65 @@
     let p = live.parts.find((x) => x.type === 'reasoning' && x.key === key);
     if (!p) { p = { type: 'reasoning', key: key, text: '', done: false }; live.parts.push(p); }
     return p;
+  }
+  /**
+   * Восстанавливает live-карточку из незавершённого сообщения ассистента в истории.
+   * Нужно после reload/реконнекта/возврата к сессии: SSE-события «volatile» и уже прошедшие
+   * дельты не придут повторно, а история OpenCode уже содержит текущие reasoning/tool/text части.
+   * Возвращает true, если состояние истории/live изменилось и нужен ре-рендер.
+   */
+  function hydrateLiveFromMessages() {
+    const op = state.opencode;
+    if (!op.running) return false;
+    const list = Array.isArray(op.messages) ? op.messages : [];
+    let lastA = null;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const m = list[i];
+      if (!m) continue;
+      if (m.type === 'assistant') { lastA = m; break; }
+      if (m.type === 'user') break;
+    }
+    if (!lastA) return false;
+    const live = ensureLive();
+    let changed = false;
+    if (lastA.id && !live.assistantIds.has(lastA.id)) {
+      live.assistantIds.add(lastA.id);
+      changed = true;
+    }
+    if (lastA.model) live.model = lastA.model;
+    if (lastA.agent) live.agent = lastA.agent;
+    const parts = Array.isArray(lastA.parts) ? lastA.parts : [];
+    if (!parts.length || live.parts.length) return changed;
+    const created = (lastA.timing && lastA.timing.created) || lastA.time || 0;
+    if (created && (!live.startedAt || created < live.startedAt)) live.startedAt = created;
+    let reasonOrd = 0;
+    let textOrd = 0;
+    for (const p of parts) {
+      if (!p || !p.type) continue;
+      if (p.type === 'reasoning') {
+        const ordinal = Number.isInteger(p.ordinal) ? p.ordinal : reasonOrd;
+        reasonOrd = Math.max(reasonOrd, ordinal + 1);
+        const item = findLiveReason(live, lastA.id, ordinal);
+        item.text = String(p.text || '');
+        item.done = true;
+      } else if (p.type === 'text') {
+        const ordinal = Number.isInteger(p.ordinal) ? p.ordinal : textOrd;
+        textOrd = Math.max(textOrd, ordinal + 1);
+        const item = findLiveText(live, lastA.id, ordinal);
+        item.text = String(p.text || '');
+      } else if (p.type === 'tool' && p.id) {
+        live.names.set(p.id, p.name || 'tool');
+        const t = findLiveTool(live, p.id);
+        t.name = p.name || t.name;
+        if (p.status) t.status = p.status;
+        if (p.input !== undefined) t.input = p.input;
+        if (p.output !== undefined) t.output = p.output || '';
+        if (p.error !== undefined) t.error = p.error || null;
+        if (Array.isArray(p.files)) t.files = p.files;
+      }
+    }
+    live.streaming = false;
+    return true;
   }
   function textFromContent(content) {
     if (!Array.isArray(content)) return '';
@@ -2557,24 +2912,83 @@
     }
     if (!op.session || op.session.id !== expectedSession) return;
     if (d.sessionID && d.sessionID !== op.session.id) return;
+    // Любое событие активного шага/стрима означает, что ход выполняется (даже если событие
+    // session.execution.started было потеряно из-за позднего подключения SSE после reload/реконнекта).
+    if (/^session\.(step|text|reasoning|tool|usage)\./.test(ev.type)) {
+      ensureLive();
+      if (!op.live.finished && !op.running) {
+        op.running = true;
+        updateRunUi();
+      }
+    }
     switch (ev.type) {
       case 'session.execution.started': {
         op.running = true;
         op.systemNotice = null;
-        ensureLive();
+        const live = ensureLive();
+        live.streaming = false;
+        live.stepActive = false;
         updateRunUi();
         scheduleLiveRender();
         renderMessages();
         break;
       }
+      case 'session.step.started': {
+        const live = ensureLive();
+        live.streaming = false;
+        live.stepActive = true;
+        live.stepStartedAt = Number(d.started) || Date.now();
+        live.firstTokenAt = 0;
+        live.currentStepId = d.assistantMessageID || null;
+        if (d.model) live.model = d.model;
+        if (d.agent) live.agent = d.agent;
+        markAssistant(live, d.assistantMessageID);
+        scheduleLiveRender();
+        break;
+      }
+      case 'session.step.first-token': {
+        const live = ensureLive();
+        live.streaming = true;
+        live.firstTokenAt = Date.now();
+        markAssistant(live, d.assistantMessageID);
+        scheduleLiveRender();
+        break;
+      }
+      case 'session.step.ended': {
+        const live = ensureLive();
+        live.streaming = false;
+        live.stepActive = false;
+        markAssistant(live, d.assistantMessageID);
+        live.lastStep = {
+          id: d.assistantMessageID || null,
+          tokens: tokenSummary(d.tokens),
+          cost: d.cost ?? null,
+          finish: d.finish || null,
+          startedAt: live.stepStartedAt || live.startedAt || Date.now(),
+          firstToken: live.firstTokenAt || null,
+          completedAt: Date.now(),
+        };
+        scheduleLiveRender();
+        break;
+      }
+      case 'session.usage.updated': {
+        const live = ensureLive();
+        live.usage = { tokens: tokenSummary(d.tokens), cost: d.cost ?? null };
+        scheduleLiveRender();
+        break;
+      }
       case 'session.reasoning.started': {
         const live = ensureLive();
+        live.streaming = true;
+        markAssistant(live, d.assistantMessageID);
         findLiveReason(live, d.assistantMessageID, d.ordinal);
         scheduleLiveRender();
         break;
       }
       case 'session.reasoning.delta': {
         const live = ensureLive();
+        live.streaming = true;
+        markAssistant(live, d.assistantMessageID);
         const p = findLiveReason(live, d.assistantMessageID, d.ordinal);
         p.text += String(d.delta || '');
         scheduleLiveRender();
@@ -2582,6 +2996,7 @@
       }
       case 'session.reasoning.ended': {
         const live = ensureLive();
+        live.streaming = false;
         const p = findLiveReason(live, d.assistantMessageID, d.ordinal);
         if (typeof d.text === 'string') p.text = d.text;
         p.done = true;
@@ -2590,12 +3005,16 @@
       }
       case 'session.text.started': {
         const live = ensureLive();
+        live.streaming = true;
+        markAssistant(live, d.assistantMessageID);
         findLiveText(live, d.assistantMessageID, d.ordinal);
         scheduleLiveRender();
         break;
       }
       case 'session.text.delta': {
         const live = ensureLive();
+        live.streaming = true;
+        markAssistant(live, d.assistantMessageID);
         const p = findLiveText(live, d.assistantMessageID, d.ordinal);
         p.text += String(d.delta || '');
         scheduleLiveRender();
@@ -2603,6 +3022,7 @@
       }
       case 'session.text.ended': {
         const live = ensureLive();
+        live.streaming = false;
         const p = findLiveText(live, d.assistantMessageID, d.ordinal);
         if (typeof d.text === 'string') p.text = d.text;
         scheduleLiveRender();
@@ -2610,6 +3030,8 @@
       }
       case 'session.tool.input.started': {
         const live = ensureLive();
+        live.streaming = true;
+        markAssistant(live, d.assistantMessageID);
         if (d.id) {
           live.names.set(d.id, d.name || 'tool');
           const t = findLiveTool(live, d.id);
@@ -2620,6 +3042,8 @@
       }
       case 'session.tool.input.delta': {
         const live = ensureLive();
+        live.streaming = true;
+        markAssistant(live, d.assistantMessageID);
         if (d.id) {
           const t = findLiveTool(live, d.id);
           t.inputText += String(d.delta || d.text || '');
@@ -2629,6 +3053,8 @@
       }
       case 'session.tool.input.ended': {
         const live = ensureLive();
+        live.streaming = false;
+        markAssistant(live, d.assistantMessageID);
         if (d.id) {
           const t = findLiveTool(live, d.id);
           if (typeof d.text === 'string') t.inputText = d.text;
@@ -2639,6 +3065,8 @@
       }
       case 'session.tool.called': {
         const live = ensureLive();
+        live.streaming = false;
+        markAssistant(live, d.assistantMessageID);
         if (d.id) {
           const t = findLiveTool(live, d.id);
           if (d.input !== undefined) { t.input = d.input; try { t.inputText = JSON.stringify(d.input); } catch (e) {} }
@@ -2649,6 +3077,8 @@
       }
       case 'session.tool.success': {
         const live = ensureLive();
+        live.streaming = false;
+        markAssistant(live, d.assistantMessageID);
         if (d.id) {
           const t = findLiveTool(live, d.id);
           t.status = 'completed';
@@ -2662,6 +3092,8 @@
       }
       case 'session.tool.failed': {
         const live = ensureLive();
+        live.streaming = false;
+        markAssistant(live, d.assistantMessageID);
         if (d.id) {
           const t = findLiveTool(live, d.id);
           t.status = 'error';
@@ -2738,6 +3170,9 @@
       }
       case 'session.model.selected': {
         if (d.model) {
+          // Пока локальный запрос смены модели/варианта в полёте, не перетираем выбор пользователя
+          // устаревшими SSE-событиями (иначе быстрая серия переключений может «откатиться»).
+          if (op.modelPushPending > 0) break;
           if (op.session) op.session.model = d.model;
           op.modelSelection = { providerID: d.model.providerID, id: d.model.id };
           op.variantSelection = d.model.variant || '';
@@ -2776,6 +3211,8 @@
     const live = ensureLive();
     live.finished = true;
     live.running = false;
+    live.streaming = false;
+    live.stepActive = false;
     live.outcome = outcome;
     live.errorText = errorText || '';
     if (outcome === 'interrupted' && op.promptQueue.length) {
@@ -2802,7 +3239,7 @@
     }
     op.live = null;
     if (live.outcome === 'failed') op.systemNotice = { type: 'error', text: 'Ошибка выполнения OpenCode: ' + (live.errorText || 'неизвестная ошибка') };
-    else if (live.outcome === 'interrupted') op.systemNotice = { type: 'info', text: '⏹ Выполнение прервано.' };
+    else if (live.outcome === 'interrupted') op.systemNotice = { type: 'info', text: 'Выполнение прервано.' };
     else op.systemNotice = null;
     renderMessages();
     renderLiveNow();
@@ -2840,6 +3277,9 @@
     else { clearTimeout(op.queueTimer); op.queueTimer = null; }
     op.isPinnedToBottom = true;
     op.lastScrollTop = null;
+    op.lastPinTop = null;
+    op.userScrollIntentUntil = 0;
+    op.lastHydrateRefreshAt = 0;
     op.idleProbes = 0;
     updateScrollDownUi();
     state.status.activeSessionId = null;
@@ -2887,8 +3327,10 @@
     ]);
     if (!op.session || op.session.id !== sessionID) return true;
     if (msgRes && msgRes.running) op.running = true;
-    if (op.running && !op.live) {
-      op.live = { parts: [], running: true, startedAt: Date.now(), finished: false, outcome: null, errorText: null, toolMap: new Map(), names: new Map() };
+    if (op.running) {
+      // Ход уже идёт (reload / возврат к сессии): поднимаем live из незавершённого сообщения истории
+      hydrateLiveFromMessages();
+      if (!op.live) ensureLive();
     }
     applySessionConfigToUi();
     renderAllOpenCode();
@@ -2969,6 +3411,151 @@
     await selectProject(dir);
     loadProjects().catch(() => {});
     loadSessions().catch(() => {});
+  }
+
+  /**
+   * Выбор папки на ПК в модальном окне (использует тот же файловый API, что и модуль «Файлы ПК»):
+   * навигация по каталогам, создание новой папки в выбранном каталоге, выбор текущей папки.
+   */
+  async function openFolderPicker(opts) {
+    opts = opts || {};
+    let bookmarks = [];
+    let isWindows = state.files.isWindows;
+    let homeDir = state.files.homeDir || '';
+    try {
+      const bm = await api('/api/fs/bookmarks');
+      bookmarks = (bm.bookmarks || []).filter((b) => b && b.exists !== false);
+      isWindows = Boolean(bm.isWindows);
+      homeDir = bm.homeDir || '';
+      state.files.bookmarks = bookmarks;
+      state.files.isWindows = isWindows;
+      state.files.homeDir = homeDir;
+    } catch (e) {
+      toast('Не удалось загрузить закладки: ' + e.message, 'err');
+    }
+    const start = opts.startPath || state.status.activeProjectDir || (state.opencode.session && state.opencode.session.directory) || homeDir || '';
+    const html =
+      '<div class="fp">' +
+        '<div class="modal-title">' + esc(opts.title || 'Папка проекта') + '</div>' +
+        '<div class="modal-text">' + esc(opts.text || 'Выберите папку или создайте новую внутри выбранного каталога.') + '</div>' +
+        '<div class="fp-bookmarks" id="fpBookmarks"></div>' +
+        '<div class="fp-nav"><button class="btn small" id="fpUp" type="button">' + svgIcon('arrowUp') + ' Наверх</button><div class="fp-path mono" id="fpPath"></div></div>' +
+        '<div class="fp-list" id="fpList" role="list" aria-label="Содержимое папки"></div>' +
+        '<div class="fp-new-row"><input class="input" id="fpNewName" type="text" placeholder="Имя новой папки" aria-label="Имя новой папки" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" id="fpCreate" type="button">' + svgIcon('folderPlus') + ' Создать</button></div>' +
+        '<div class="modal-error" id="fpError" role="status" aria-live="polite"></div>' +
+        '<div class="fp-actions"><button class="btn primary block" id="fpChoose" type="button">' + svgIcon('check') + ' <span id="fpChooseLabel">Выбрать эту папку</span></button><button class="btn block" id="fpCancel" type="button">Отмена</button></div>' +
+      '</div>';
+    return openModal(html, (sheet) => {
+      let cur = '';
+      let parent = null;
+      let entries = [];
+      let loading = false;
+      const pathEl = sheet.querySelector('#fpPath');
+      const listEl = sheet.querySelector('#fpList');
+      const upBtn = sheet.querySelector('#fpUp');
+      const errEl = sheet.querySelector('#fpError');
+      const nameInput = sheet.querySelector('#fpNewName');
+      const createBtn = sheet.querySelector('#fpCreate');
+      const chooseBtn = sheet.querySelector('#fpChoose');
+      const chooseLabel = sheet.querySelector('#fpChooseLabel');
+      const bmEl = sheet.querySelector('#fpBookmarks');
+      const setError = (msg) => { errEl.textContent = msg || ''; };
+      const renderBookmarks = () => {
+        let bh = '';
+        for (const b of bookmarks) {
+          if (b.id === 'home' && !isWindows) continue;
+          bh += '<button class="bookmark-chip" type="button" data-fp-path="' + esc(b.path) + '">' + bookmarkIcon(b.icon) + ' ' + esc(b.label) + '</button>';
+        }
+        bmEl.innerHTML = bh;
+        bmEl.classList.toggle('hidden', !bh);
+      };
+      const renderList = () => {
+        pathEl.textContent = cur || '—';
+        pathEl.title = cur || '';
+        upBtn.disabled = !parent;
+        chooseBtn.disabled = !cur || loading;
+        if (!cur) {
+          listEl.innerHTML = '<div class="fp-empty">Выберите папку из закладок</div>';
+          return;
+        }
+        if (loading) {
+          listEl.innerHTML = '<div class="fp-empty"><span class="spinner"></span> Загрузка…</div>';
+          return;
+        }
+        if (!entries.length) {
+          listEl.innerHTML = '<div class="fp-empty">Папок внутри нет — создайте новую в поле ниже</div>';
+          return;
+        }
+        listEl.innerHTML = entries.map((e) =>
+          '<button class="fp-row" type="button" role="listitem" data-fp-dir="' + esc(e.path) + '">' + svgIcon('folder') + '<span class="fp-row-name">' + esc(e.name) + '</span><span class="fp-row-chevron">›</span></button>'
+        ).join('');
+      };
+      const loadDir = async (dir) => {
+        setError('');
+        loading = true;
+        renderList();
+        try {
+          const res = await api('/api/fs/list?path=' + encodeURIComponent(dir));
+          cur = res.path || dir;
+          parent = res.parent || null;
+          entries = (res.entries || []).filter((e) => e && e.isDir);
+        } catch (e) {
+          loading = false;
+          renderList();
+          setError('Не удалось открыть папку: ' + e.message);
+          return;
+        }
+        loading = false;
+        renderList();
+        chooseLabel.textContent = opts.confirmLabel || 'Выбрать эту папку';
+        listEl.scrollTop = 0;
+      };
+      renderBookmarks();
+      if (start) loadDir(start);
+      else renderList();
+      sheet.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-fp-path]');
+        if (b) { loadDir(b.getAttribute('data-fp-path')); return; }
+        const row = e.target.closest('[data-fp-dir]');
+        if (row) loadDir(row.getAttribute('data-fp-dir'));
+      });
+      upBtn.addEventListener('click', () => { if (parent) loadDir(parent); });
+      const doCreate = async () => {
+        const name = nameInput.value.trim();
+        if (!cur) { setError('Сначала выберите папку'); return; }
+        if (!name) { setError('Введите имя новой папки'); nameInput.focus(); return; }
+        const bad = validateNewName(name);
+        if (bad) { setError(bad); nameInput.focus(); return; }
+        setError('');
+        createBtn.disabled = true;
+        try {
+          const res = await api('/api/fs/mkdir', { method: 'POST', body: { path: joinPath(cur, name) } });
+          nameInput.value = '';
+          toast('Папка создана: ' + basename(res.path), 'ok');
+          hapticNotify('success');
+          await loadDir(res.path);
+        } catch (err) {
+          setError('Не удалось создать папку: ' + err.message);
+        } finally {
+          createBtn.disabled = false;
+        }
+      };
+      createBtn.addEventListener('click', () => { doCreate(); });
+      nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doCreate(); } });
+      chooseBtn.addEventListener('click', () => { if (cur && !loading) closeModal(cur); });
+      sheet.querySelector('#fpCancel').addEventListener('click', () => closeModal(null));
+    });
+  }
+
+  async function openNewProjectFolderFlow() {
+    const dir = await openFolderPicker({
+      title: 'Новая папка проекта',
+      text: 'Выберите каталог, в котором создать папку проекта, или выберите существующую папку.',
+      confirmLabel: 'Выбрать эту папку',
+    });
+    if (!dir) return;
+    await selectProject(dir);
+    loadProjects().catch(() => {});
   }
 
   // ---- Отправка промпта, редактор, вложения, очередь, остановка ----
@@ -3211,7 +3798,7 @@
     host.classList.remove('hidden');
     host.classList.toggle('paused', Boolean(op.queuePaused));
     let html = '<div class="pq-head"><span class="pq-title">Очередь сообщений · <span class="pq-count">' + queue.length + '</span></span>';
-    if (op.queuePaused) html += '<button class="pq-resume" id="queueResumeBtn" type="button">▶ Продолжить</button>';
+    if (op.queuePaused) html += '<button class="pq-resume" id="queueResumeBtn" type="button">' + svgIcon('play') + ' Продолжить</button>';
     html += '</div><div class="pq-list">';
     queue.forEach((item, idx) => {
       const atts = Array.isArray(item.attachments) ? item.attachments : [];
@@ -3219,7 +3806,7 @@
       html += '<div class="pq-item" data-queue-id="' + esc(item.id) + '" data-queue-index="' + (idx + 1) + '">' +
         '<span class="pq-num">' + (idx + 1) + '</span>' +
         '<span class="pq-text">' + esc(label) + '</span>' +
-        (atts.length ? '<span class="pq-attach" title="' + esc(atts.map((a) => a.name).join(', ')) + '">📎 ' + atts.length + '</span>' : '') +
+        (atts.length ? '<span class="pq-attach" title="' + esc(atts.map((a) => a.name).join(', ')) + '">' + svgIcon('pin') + ' ' + atts.length + '</span>' : '') +
         '<button class="pq-cancel" type="button" data-queue-cancel="' + esc(item.id) + '" aria-label="Убрать из очереди" title="Убрать из очереди">×</button>' +
         '</div>';
     });
@@ -3378,7 +3965,7 @@
       // Первый промпт создал новую сессию — подключаемся к ней
       op.messages = [tempUser];
       op.messagesKey = '';
-      op.live = { parts: [], running: true, startedAt: Date.now(), finished: false, outcome: null, errorText: null, toolMap: new Map(), names: new Map() };
+      op.live = newLive();
       op.running = true;
       renderMessages();
       renderLiveNow();
@@ -3458,11 +4045,11 @@
   // Drawer
   // =========================================================================
   const NOTIFY_ITEMS = [
-    { key: 'permissions', icon: '🔐', label: 'Разрешения', title: 'Запросы разрешений OpenCode' },
-    { key: 'taskCompleted', icon: '✅', label: 'Задачи', title: 'Завершение задач' },
-    { key: 'userInputRequired', icon: '❓', label: 'Вопросы', title: 'Вопросы и подтверждения' },
-    { key: 'errors', icon: '⚠️', label: 'Ошибки', title: 'Ошибки и туннель' },
-    { key: 'onlyWhenWebAppClosed', icon: '📱', label: 'Только без WebApp', title: 'Не отправлять уведомления, пока открыт WebApp' },
+    { key: 'permissions', icon: 'shield', label: 'Разрешения', title: 'Запросы разрешений OpenCode' },
+    { key: 'taskCompleted', icon: 'check', label: 'Задачи', title: 'Завершение задач' },
+    { key: 'userInputRequired', icon: 'help', label: 'Вопросы', title: 'Вопросы и подтверждения' },
+    { key: 'errors', icon: 'alert', label: 'Ошибки', title: 'Ошибки и туннель' },
+    { key: 'onlyWhenWebAppClosed', icon: 'smartphone', label: 'Только без WebApp', title: 'Не отправлять уведомления, пока открыт WebApp' },
   ];
 
   function renderNotifications() {
@@ -3476,7 +4063,7 @@
       const hint = item.title || item.label;
       return '<button type="button" class="notify-toggle' + (on ? ' on' : '') + '" data-notify-key="' + esc(item.key) + '"' +
         ' role="switch" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + esc(hint + (on ? ' — включено' : ' — выключено')) + '" title="' + esc(hint) + '"' + (busy ? ' disabled' : '') + '>' +
-        '<span class="notify-ico">' + item.icon + '</span>' +
+        '<span class="notify-ico">' + svgIcon(item.icon) + '</span>' +
         '<span class="notify-text">' + esc(item.label) + '</span>' +
         '<span class="notify-pill" aria-hidden="true"></span></button>';
     }).join('');
@@ -3524,7 +4111,10 @@
 
   function openDrawer() {
     const op = state.opencode;
-    $('drawer').classList.add('open');
+    const drawer = $('drawer');
+    drawer.classList.add('open');
+    drawer.removeAttribute('inert');
+    drawer.setAttribute('aria-hidden', 'false');
     $('drawerBackdrop').classList.add('open');
     $('drawerStatus').textContent = (state.status && state.status.opencode && state.status.opencode.connected)
       ? ('OpenCode v' + (state.status.opencode.version || '?') + ' · ' + (state.status.opencode.source || ''))
@@ -3537,7 +4127,10 @@
     Promise.allSettled([loadProjects(), loadSessions()]).then(() => { renderProjectSelect(); renderSessionsList(); });
   }
   function closeDrawer() {
-    $('drawer').classList.remove('open');
+    const drawer = $('drawer');
+    drawer.classList.remove('open');
+    drawer.setAttribute('inert', '');
+    drawer.setAttribute('aria-hidden', 'true');
     $('drawerBackdrop').classList.remove('open');
   }
 
@@ -3580,13 +4173,13 @@
     let html = '';
     if (f.isWindows) {
       const active = Boolean(f.drives);
-      html += '<button class="bookmark-chip' + (active ? ' active' : '') + '" type="button" data-bm-drives="1">💽 Диски</button>';
+      html += '<button class="bookmark-chip' + (active ? ' active' : '') + '" type="button" data-bm-drives="1">' + svgIcon('drive') + ' Диски</button>';
     }
     for (const b of f.bookmarks) {
       if (b.id === 'home' && !f.isWindows) continue;
       if (b.exists === false) continue;
       const active = !f.drives && f.path && samePathLoose(f.path, b.path);
-      html += '<button class="bookmark-chip' + (active ? ' active' : '') + '" type="button" data-bm-path="' + esc(b.path) + '">' + esc(b.icon || '📁') + ' ' + esc(b.label) + '</button>';
+      html += '<button class="bookmark-chip' + (active ? ' active' : '') + '" type="button" data-bm-path="' + esc(b.path) + '">' + bookmarkIcon(b.icon) + ' ' + esc(b.label) + '</button>';
     }
     host.innerHTML = html;
   }
@@ -3595,7 +4188,7 @@
     const f = state.files;
     const host = $('fsCrumbs');
     if (f.drives) {
-      host.innerHTML = '<span class="crumb last">💽 Диски</span>';
+      host.innerHTML = '<span class="crumb last">' + svgIcon('drive') + ' Диски</span>';
       return;
     }
     if (!f.path) { host.innerHTML = ''; return; }
@@ -3797,14 +4390,14 @@
   function showEntryActions(e) {
     const f = state.files;
     const actions = [];
-    if (e.isDir) actions.push({ icon: '📂', label: 'Открыть', onClick: () => fsList(e.path) });
+    if (e.isDir) actions.push({ iconHtml: svgIcon('folderOpen'), label: 'Открыть', onClick: () => fsList(e.path) });
     else {
-      actions.push({ icon: '📝', label: 'Открыть / редактировать', onClick: () => openFile(e) });
-      actions.push({ icon: '⬇️', label: 'Скачать на телефон', onClick: () => downloadEntry(e).catch((err) => toast('Ошибка скачивания: ' + err.message, 'err')) });
+      actions.push({ iconHtml: svgIcon('edit'), label: 'Открыть / редактировать', onClick: () => openFile(e) });
+      actions.push({ iconHtml: svgIcon('download'), label: 'Скачать на телефон', onClick: () => downloadEntry(e).catch((err) => toast('Ошибка скачивания: ' + err.message, 'err')) });
     }
-    actions.push({ icon: '✏️', label: 'Переименовать', onClick: () => renameEntry(e) });
-    actions.push({ icon: '📑', label: 'Дублировать', onClick: () => duplicateEntry(e) });
-    actions.push({ icon: '🗑️', label: 'Удалить', danger: true, onClick: () => deleteEntry(e) });
+    actions.push({ iconHtml: svgIcon('edit'), label: 'Переименовать', onClick: () => renameEntry(e) });
+    actions.push({ iconHtml: svgIcon('copy'), label: 'Дублировать', onClick: () => duplicateEntry(e) });
+    actions.push({ iconHtml: svgIcon('trash'), label: 'Удалить', danger: true, onClick: () => deleteEntry(e) });
     showActionSheet({ title: e.name, subtitle: (e.isDir ? 'папка' : humanSize(e.size)) + ' · ' + e.path, actions });
   }
 
@@ -3985,9 +4578,9 @@
       title: 'Создать или загрузить',
       subtitle: f.path || 'Сначала откройте папку (диск)',
       actions: [
-        { icon: '📄', label: 'Новый файл', disabled: !f.path, onClick: createFile },
-        { icon: '📁', label: 'Новая папка', disabled: !f.path, onClick: createFolder },
-        { icon: '⬆️', label: 'Загрузить файл с телефона', disabled: !f.path, onClick: () => $('fsUploadInput').click() },
+        { iconHtml: svgIcon('file'), label: 'Новый файл', disabled: !f.path, onClick: createFile },
+        { iconHtml: svgIcon('folder'), label: 'Новая папка', disabled: !f.path, onClick: createFolder },
+        { iconHtml: svgIcon('upload'), label: 'Загрузить файл с телефона', disabled: !f.path, onClick: () => $('fsUploadInput').click() },
       ],
     });
   }
@@ -4124,7 +4717,7 @@
       $('edHost').classList.add('hidden');
       $('edQuickBar').classList.add('hidden');
       $('edBinary').classList.remove('hidden');
-      $('edBinary').innerHTML = '<div class="binary-icon">⚠️</div><div class="binary-name">' + esc(name) + '</div><div class="binary-meta">Не удалось открыть файл: ' + esc(e.message) + '</div>';
+      $('edBinary').innerHTML = '<div class="binary-icon">' + svgIcon('alert') + '</div><div class="binary-name">' + esc(name) + '</div><div class="binary-meta">Не удалось открыть файл: ' + esc(e.message) + '</div>';
       updateEditorUi('ошибка');
     }
   }
@@ -4141,11 +4734,11 @@
     const ext = extOf(ed.name);
     const isImage = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico'].includes(ext);
     host.innerHTML =
-      '<div class="binary-icon">' + (isImage ? '🖼️' : '📦') + '</div>' +
+      '<div class="binary-icon">' + svgIcon(isImage ? 'image' : 'box') + '</div>' +
       '<div class="binary-name">' + esc(ed.name) + '</div>' +
       '<div class="binary-meta">' + esc(ed.path) + '<br>' + esc(humanSize(res.size || 0)) + (res.message ? ' · ' + esc(res.message) : '') + '</div>' +
       '<div id="binaryPreview"></div>' +
-      '<div class="binary-actions"><button class="btn primary" type="button" id="binaryDownload">⬇️ Скачать на телефон</button></div>';
+      '<div class="binary-actions"><button class="btn primary" type="button" id="binaryDownload">' + svgIcon('download') + ' Скачать на телефон</button></div>';
     updateEditorUi('бинарный файл · только скачивание');
     const dl = $('binaryDownload');
     if (dl) dl.addEventListener('click', () => downloadEntry({ path: ed.path, name: ed.name }).catch((err) => toast('Ошибка скачивания: ' + err.message, 'err')));
@@ -4213,7 +4806,7 @@
       '<div class="modal-title">Несохранённые изменения</div>' +
       '<div class="modal-text">В файле «' + esc(ed.name) + '» есть несохранённые изменения. Сохранить перед выходом?</div>' +
       '<div class="modal-actions">' +
-      '<button class="btn primary" id="unsavedSave" type="button">💾 Сохранить и закрыть</button>' +
+      '<button class="btn primary" id="unsavedSave" type="button">Сохранить и закрыть</button>' +
       '<button class="btn danger" id="unsavedDiscard" type="button">Не сохранять</button>' +
       '<button class="btn" id="unsavedCancel" type="button">Отмена</button></div>',
       (sheet) => {
@@ -4266,7 +4859,7 @@
       autoGrowPrompt();
     }
     document.documentElement.classList.toggle('kb-open', kb);
-    if (kb && state.opencode.isPinnedToBottom) schedulePinToBottom();
+    if (state.opencode.isPinnedToBottom) schedulePinToBottom();
   }
 
   function applyStatus(st) {
@@ -4372,38 +4965,36 @@
       sheet.addEventListener('touchcancel', endSwipe, { passive: true });
     })();
 
-    // Скролл сообщений: прилипание к низу по явному флагу isPinnedToBottom
+    // Скролл сообщений: прилипание к низу как в OpenCode Desktop
     const messagesEl = $('messages');
-    const markUserScrollIntent = () => { state.opencode.userScrollIntentUntil = Date.now() + 900; };
     messagesEl.addEventListener('scroll', () => {
       const el = messagesEl;
       const op = state.opencode;
-      const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+      const dist = distFromBottom(el);
       const prevTop = op.lastScrollTop;
-      const movedUp = prevTop !== null && prevTop !== undefined && el.scrollTop < prevTop - 1.5;
+      const movedUp = prevTop !== null && prevTop !== undefined && el.scrollTop < prevTop - 1;
+      const userRecent = Boolean(op.userScrollIntentUntil && Date.now() < op.userScrollIntentUntil);
       if (op.isPinnedToBottom) {
-        if (dist > PIN_BOTTOM_TOLERANCE) {
-          if (movedUp && Date.now() < (op.userScrollIntentUntil || 0)) {
-            // Пользователь сам уводит ленту вверх — отпускаем прилипание.
-            setPinnedToBottom(false);
-          } else if (movedUp) {
-            // Скролл вверх без явного жеста (клавиатура/скроллбар/колесо) тоже отпускает прилипание.
+        if (dist > PIN_EPS) {
+          if (movedUp && !userRecent) {
+            // Скролл вверх без нашего жеста (скроллбар, клавиатура, скрипт) — отпускаем прилипание
             setPinnedToBottom(false);
           } else {
-            // Контент вырос, а браузер ещё не догнал прокрутку — дотягиваем, не отпуская прилипание.
+            // Контент вырос / браузер не догнал — дотягиваем, не отпуская прилипание
             schedulePinToBottom();
           }
         }
-      } else if (dist <= PIN_REPIN_THRESHOLD && !movedUp) {
+      } else if (!movedUp && dist <= REPIN_EPS) {
+        // Пользователь сам докрутил до самого низа — снова прилипаем
         setPinnedToBottom(true);
       }
       op.lastScrollTop = el.scrollTop;
+      if (op.isPinnedToBottom) op.lastPinTop = el.scrollTop;
       updateScrollDownUi();
-      if (state.opencode.isPinnedToBottom) schedulePinToBottom();
     }, { passive: true });
     messagesEl.addEventListener('wheel', (e) => {
-      markUserScrollIntent();
       if (e.deltaY < 0 && messagesEl.scrollHeight > messagesEl.clientHeight + 2) {
+        markUserScrollIntent();
         setPinnedToBottom(false);
       }
     }, { passive: true });
@@ -4415,20 +5006,38 @@
       touchStartY = e.touches[0].clientY;
       touchStartX = e.touches[0].clientX;
       touchStartScrollTop = messagesEl.scrollTop;
-      markUserScrollIntent();
     }, { passive: true });
     messagesEl.addEventListener('touchmove', (e) => {
       if (touchStartY == null || !e.touches || !e.touches.length) return;
-      markUserScrollIntent();
       const op = state.opencode;
-      // Отпускаем прилипание только если пользователь реально тянет ленту вверх (scrollTop уменьшается).
-      if (op.isPinnedToBottom && messagesEl.scrollHeight > messagesEl.clientHeight + 2 && messagesEl.scrollTop < touchStartScrollTop - 2) {
+      if (!op.isPinnedToBottom || messagesEl.scrollHeight <= messagesEl.clientHeight + 2) return;
+      const t = e.touches[0];
+      const dy = t.clientY - touchStartY;
+      const dx = t.clientX - touchStartX;
+      // Палец тянет ленту к старым сообщениям (вниз по экрану) — сразу отпускаем прилипание,
+      // не дожидаясь, пока браузер сдвинет scrollTop: rAF-цикл больше не борется с пальцем.
+      if ((dy > 6 && Math.abs(dy) > Math.abs(dx)) || messagesEl.scrollTop < touchStartScrollTop - 2) {
+        markUserScrollIntent();
         setPinnedToBottom(false);
       }
     }, { passive: true });
     const endMessageTouch = () => { touchStartY = null; };
     messagesEl.addEventListener('touchend', endMessageTouch, { passive: true });
     messagesEl.addEventListener('touchcancel', endMessageTouch, { passive: true });
+    // Клавиатура: стрелки вверх / PageUp / Home отпускают прилипание, как только пользователь листает вверх
+    document.addEventListener('keydown', (e) => {
+      const op = state.opencode;
+      if (!op.isPinnedToBottom) return;
+      const el = $('messages');
+      if (!el || el.scrollHeight <= el.clientHeight + 2) return;
+      const ae = document.activeElement;
+      const inChat = el.contains(e.target) || ae === document.body || ae === el || ae === null;
+      if (!inChat) return;
+      if (e.key === 'PageUp' || e.key === 'ArrowUp' || e.key === 'Home' || (e.key === ' ' && e.shiftKey)) {
+        markUserScrollIntent();
+        setPinnedToBottom(false);
+      }
+    });
 
     // Держим чат приклеенным к самому низу при любом росте контента:
     // ResizeObserver + MutationObserver + rAF-цикл (как хвост в OpenCode Desktop).
@@ -4465,31 +5074,51 @@
       if (e.target.closest('#queueResumeBtn')) resumePromptQueue();
     });
 
-    // Копирование кода и сохранение open-состояния details
+    // Копирование ответа ассистента и кода, сохранение open-состояния details
     $('messages').addEventListener('click', async (e) => {
+      const msgBtn = e.target.closest('.msg-copy');
+      if (msgBtn) {
+        const op = state.opencode;
+        let text = '';
+        if (msgBtn.getAttribute('data-copy-live') === '1') {
+          text = (op.live && op.live.parts ? op.live.parts : [])
+            .filter((p) => p && p.type === 'text' && p.text)
+            .map((p) => p.text)
+            .join('\n\n')
+            .trim();
+        } else {
+          const id = msgBtn.getAttribute('data-copy-msg');
+          const m = (op.messages || []).find((x) => x && x.id === id);
+          text = assistantPlainText(m);
+        }
+        if (!text) return;
+        const ok = await copyTextToClipboard(text);
+        if (!ok) { toast('Не удалось скопировать', 'err'); return; }
+        hapticNotify('success');
+        const labelEl = msgBtn.querySelector('.msg-copy-label');
+        const prevLabel = labelEl ? labelEl.textContent : '';
+        msgBtn.classList.add('copied');
+        if (labelEl) labelEl.textContent = 'Скопировано';
+        toast('Ответ скопирован', 'ok');
+        clearTimeout(msgBtn.__copyTimer);
+        msgBtn.__copyTimer = setTimeout(() => {
+          if (!msgBtn.isConnected) return;
+          msgBtn.classList.remove('copied');
+          if (labelEl) labelEl.textContent = prevLabel || 'Копировать';
+        }, 1600);
+        return;
+      }
       const btn = e.target.closest('.copy-btn');
       if (!btn) return;
       const block = btn.closest('.code-block');
       const codeEl = block ? block.querySelector('code') : null;
       if (!codeEl) return;
       const text = codeEl.innerText || codeEl.textContent || '';
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          try { await navigator.clipboard.writeText(text); } catch (err) { throw err; }
-        } else {
-          const ta = document.createElement('textarea');
-          ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-          document.body.appendChild(ta); ta.select();
-          const ok = document.execCommand('copy');
-          ta.remove();
-          if (!ok) throw new Error('copy failed');
-        }
-        btn.textContent = 'Скопировано';
-        btn.classList.add('copied');
-        setTimeout(() => { btn.textContent = 'Копировать'; btn.classList.remove('copied'); }, 1600);
-      } catch (err) {
-        toast('Не удалось скопировать', 'err');
-      }
+      const ok = await copyTextToClipboard(text);
+      if (!ok) { toast('Не удалось скопировать', 'err'); return; }
+      btn.textContent = 'Скопировано';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'Копировать'; btn.classList.remove('copied'); }, 1600);
     });
     document.addEventListener('toggle', (e) => {
       const t = e.target;
@@ -4528,6 +5157,7 @@
       try { await loadProjects(); await loadSessions(); toast('Список обновлён'); } catch (e) { toast(e.message, 'err'); }
     });
     $('btnOpenPath').addEventListener('click', openPathPrompt);
+    $('btnNewProjectFolder').addEventListener('click', () => { openNewProjectFolderFlow().catch(() => {}); });
     $('btnNewSession').addEventListener('click', createNewSession);
     $('sessionsList').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-session]');
@@ -4587,6 +5217,14 @@
     $('fsFilter').addEventListener('input', () => {
       state.files.filter = $('fsFilter').value || '';
       renderFsList();
+    });
+    // Строки файлов и дисков — div с role="button": активируем с клавиатуры (Enter/Space)
+    $('fsList').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const row = e.target && e.target.closest ? e.target.closest('[role="button"]') : null;
+      if (!row || row !== e.target) return;
+      e.preventDefault();
+      row.click();
     });
 
     // Редактор
