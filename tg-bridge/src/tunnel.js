@@ -3,7 +3,9 @@
 //   1) cloudflared tunnel --url http://127.0.0.1:PORT (QUIC; при неудаче --protocol http2;
 //      при наличии proxy-переменных — дополнительно http2 без них);
 //   2) если cloudflared не найден или не выдал URL за 15 с — резервный SSH Pinggy:
-//      ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -p 443 -R0:127.0.0.1:PORT a.pinggy.io
+//      ssh -i ~/.config/opencode/tg-bridge-ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes
+//          -p 443 -R0:127.0.0.1:PORT a.pinggy.io (при недоступности 443 — порт 80).
+//      Pinggy отклоняет без ключа (просит пароль), поэтому ключ ed25519 генерируется один раз.
 // URL парсится из stdout/stderr, хранится в состоянии моста (store.state.tunnel),
 // при обрыве процесс перезапускается, ссылка обновляется, onUrlChange уведомляет бота.
 import { spawn, spawnSync } from 'node:child_process';
@@ -24,10 +26,16 @@ const DEFAULT_TIMINGS = {
 };
 
 const PROXY_KEYS = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy'];
-const PINGGY_ARGS = (port) => [
+const PINGGY_PORTS = [443, 80];
+const PINGGY_ARGS = (port, keyPath, sshPort = 443) => [
+  '-T',
+  ...(keyPath ? ['-i', keyPath, '-o', 'IdentitiesOnly=yes'] : []),
+  '-o', 'BatchMode=yes',
+  '-o', 'PreferredAuthentications=publickey',
   '-o', 'StrictHostKeyChecking=no',
+  '-o', 'ConnectTimeout=10',
   '-o', 'ServerAliveInterval=30',
-  '-p', '443',
+  '-p', String(sshPort),
   `-R0:127.0.0.1:${port}`,
   'a.pinggy.io',
 ];
@@ -45,12 +53,20 @@ export function extractTunnelUrl(text, provider) {
     return m ? m[0] : null;
   }
   if (provider === 'pinggy') {
-    const direct = src.match(/https:\/\/[a-z0-9][a-z0-9.-]*\.(?:pinggy\.link|pinggy\.online|pinggy\.dev)\b/i);
-    if (direct) return direct[0];
-    // Общий случай: pinggy может использовать другой поддомен
-    const re = /https:\/\/[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?::\d+)?/gi;
+    const re = /https:\/\/[a-z0-9][a-z0-9.-]*\.(?:pinggy\.link|pinggy\.online|pinggy\.dev|pinggy\.net|pinggy-free\.link)\b/gi;
+    const found = [];
     let m;
     while ((m = re.exec(src))) {
+      if (!found.includes(m[0])) found.push(m[0]);
+    }
+    if (found.length) {
+      // Pinggy печатает два адреса одного туннеля: run.pinggy-free.link обычно основной.
+      const primary = found.find((u) => /\.run\.pinggy-free\.link$/i.test(u));
+      return primary || found[0];
+    }
+    // Общий случай: pinggy может использовать другой поддомен
+    const generic = /https:\/\/[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?::\d+)?/gi;
+    while ((m = generic.exec(src))) {
       try {
         const u = new URL(m[0]);
         if (/pinggy/i.test(u.hostname) && !/^(www\.|dashboard\.|docs\.|api\.)?pinggy\.io$/i.test(u.hostname)) return m[0];
@@ -91,7 +107,7 @@ function findInPath(name) {
 
 /** Поиск бинарника: env override → типовые каталоги установки → PATH. */
 export function findTunnelBinary(name) {
-  const envKey = name === 'cloudflared' ? 'CLOUDFLARED_PATH' : name === 'ssh' ? 'SSH_PATH' : null;
+  const envKey = name === 'cloudflared' ? 'CLOUDFLARED_PATH' : name === 'ssh' ? 'SSH_PATH' : name === 'ssh-keygen' ? 'SSH_KEYGEN_PATH' : null;
   if (envKey && process.env[envKey] && isExecutableFile(process.env[envKey])) return process.env[envKey];
   const home = os.homedir();
   const candidates = [];
@@ -111,6 +127,12 @@ export function findTunnelBinary(name) {
       candidates.push(path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'OpenSSH', 'ssh.exe'));
     } else {
       candidates.push('/usr/bin/ssh', '/usr/local/bin/ssh', '/opt/homebrew/bin/ssh');
+    }
+  } else if (name === 'ssh-keygen') {
+    if (process.platform === 'win32') {
+      candidates.push(path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'OpenSSH', 'ssh-keygen.exe'));
+    } else {
+      candidates.push('/usr/bin/ssh-keygen', '/usr/local/bin/ssh-keygen', '/opt/homebrew/bin/ssh-keygen');
     }
   }
   for (const c of candidates) if (isExecutableFile(c)) return c;
@@ -141,7 +163,7 @@ function defaultKillTree(child) {
 }
 
 export class TunnelManager {
-  constructor({ getConfig, store, log, onUrlChange, findBinary, spawnImpl, killTreeImpl, timings } = {}) {
+  constructor({ getConfig, store, log, onUrlChange, findBinary, spawnImpl, killTreeImpl, timings, sshKeyDir, ensureSshKey } = {}) {
     this.getConfig = typeof getConfig === 'function' ? getConfig : () => ({});
     this.store = store || null;
     this.log = typeof log === 'function' ? log : () => {};
@@ -150,6 +172,9 @@ export class TunnelManager {
     this.spawnImpl = typeof spawnImpl === 'function' ? spawnImpl : spawn;
     this.killTreeImpl = typeof killTreeImpl === 'function' ? killTreeImpl : defaultKillTree;
     this.timings = { ...DEFAULT_TIMINGS, ...(timings || {}) };
+    this.sshKeyDir = sshKeyDir || process.env.TG_BRIDGE_SSH_KEY_DIR || path.join(os.homedir(), '.config', 'opencode', 'tg-bridge-ssh');
+    this._ensureSshKeyImpl = typeof ensureSshKey === 'function' ? ensureSshKey : null;
+    this._sshKeyCache = null;
     this.stopped = true;
     this.generation = 0;
     this.proc = null;
@@ -446,23 +471,58 @@ export class TunnelManager {
     return null;
   }
 
-  async _tryPinggy(gen, cfg, target, bin) {
-    const args = PINGGY_ARGS(cfg.port);
-    this.log('INFO', 'Туннель: пробую резервный SSH-туннель Pinggy (a.pinggy.io:443)…');
-    this._update({ status: 'starting', provider: 'pinggy', protocol: 'ssh', url: null, pid: null, retryAt: null }, { notify: false, persist: false });
-    const res = await this._runProcess({
-      gen, bin, args, env: process.env, provider: 'pinggy', protocol: 'ssh',
-      urlTimeoutMs: this.timings.sshUrlTimeoutMs,
-    });
-    if (this.stopped || gen !== this.generation) {
-      if (res.ok) await this._killProcess(res.handle);
-      return null;
+  async _ensureSshKey() {
+    if (this._ensureSshKeyImpl) return await this._ensureSshKeyImpl();
+    if (this._sshKeyCache && isExecutableFile(this._sshKeyCache)) return this._sshKeyCache;
+    const envKey = String(process.env.TG_BRIDGE_SSH_KEY || '').trim();
+    const keyPath = envKey || path.join(this.sshKeyDir, 'id_ed25519');
+    if (isExecutableFile(keyPath) && fs.statSync(keyPath).size > 0) {
+      this._sshKeyCache = keyPath;
+      return keyPath;
     }
-    if (res.ok) return res.handle;
-    const msg = `ssh pinggy: ${res.error}`;
-    this._cycleAttempts.push(msg);
-    this._update({ attempts: [...this._cycleAttempts] }, { notify: false, persist: false });
-    this.log('WARN', 'Туннель: ' + msg);
+    try {
+      fs.mkdirSync(path.dirname(keyPath), { recursive: true, mode: 0o700 });
+      let keygen = await this._findBin('ssh-keygen');
+      if (!keygen) keygen = findTunnelBinary('ssh-keygen');
+      if (!keygen) {
+        this.log('WARN', 'Туннель: ssh-keygen не найден — Pinggy без SSH-ключа не выдаст URL');
+        return null;
+      }
+      const r = spawnSync(keygen, ['-t', 'ed25519', '-N', '', '-f', keyPath, '-q'], { windowsHide: true, stdio: 'ignore', timeout: 15000 });
+      if (r && r.status === 0 && isExecutableFile(keyPath)) {
+        try { fs.chmodSync(keyPath, 0o600); } catch {}
+        this._sshKeyCache = keyPath;
+        this.log('INFO', 'Туннель: сгенерирован постоянный SSH-ключ для Pinggy: ' + keyPath);
+        return keyPath;
+      }
+      this.log('WARN', 'Туннель: не удалось сгенерировать SSH-ключ для Pinggy' + (r?.error ? ' (' + r.error.message + ')' : r?.status ? ' (код ' + r.status + ')' : ''));
+    } catch (err) {
+      this.log('WARN', 'Туннель: ошибка SSH-ключа для Pinggy: ' + (err?.message || err));
+    }
+    return null;
+  }
+
+  async _tryPinggy(gen, cfg, target, bin) {
+    const keyPath = await this._ensureSshKey();
+    for (const sshPort of PINGGY_PORTS) {
+      if (this.stopped || gen !== this.generation) return null;
+      const args = PINGGY_ARGS(cfg.port, keyPath, sshPort);
+      this.log('INFO', `Туннель: пробую резервный SSH-туннель Pinggy (a.pinggy.io:${sshPort}${keyPath ? ', ключ ' + path.basename(keyPath) : ', без ключа'})…`);
+      this._update({ status: 'starting', provider: 'pinggy', protocol: 'ssh', url: null, pid: null, retryAt: null }, { notify: false, persist: false });
+      const res = await this._runProcess({
+        gen, bin, args, env: process.env, provider: 'pinggy', protocol: 'ssh',
+        urlTimeoutMs: this.timings.sshUrlTimeoutMs,
+      });
+      if (this.stopped || gen !== this.generation) {
+        if (res.ok) await this._killProcess(res.handle);
+        return null;
+      }
+      if (res.ok) return res.handle;
+      const msg = `ssh pinggy :${sshPort} — ${res.error}`;
+      this._cycleAttempts.push(msg);
+      this._update({ attempts: [...this._cycleAttempts] }, { notify: false, persist: false });
+      this.log('WARN', 'Туннель: ' + msg);
+    }
     return null;
   }
 

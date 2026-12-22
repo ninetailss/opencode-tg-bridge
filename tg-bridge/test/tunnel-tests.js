@@ -75,7 +75,7 @@ const FAST = {
   forcePollMs: 10,
 };
 
-function makeManager({ bins = { cloudflared: 'C:/fake/cloudflared.exe', ssh: 'C:/fake/ssh.exe' }, config = { port: 4097, publicUrl: '' }, timings = FAST, onChange, storePath } = {}) {
+function makeManager({ bins = { cloudflared: 'C:/fake/cloudflared.exe', ssh: 'C:/fake/ssh.exe' }, config = { port: 4097, publicUrl: '' }, timings = FAST, onChange, storePath, sshKeyDir, ensureSshKey } = {}) {
   const spawner = makeSpawner();
   const events = [];
   const logs = [];
@@ -92,6 +92,8 @@ function makeManager({ bins = { cloudflared: 'C:/fake/cloudflared.exe', ssh: 'C:
     spawnImpl: spawner.spawnImpl,
     killTreeImpl: (child) => child.kill(),
     timings,
+    sshKeyDir: sshKeyDir || path.join(TEST_ROOT, 'sshkeys'),
+    ensureSshKey: ensureSshKey || (async () => 'C:/fake/id_ed25519'),
   });
   return { manager, store, spawner, events, logs };
 }
@@ -110,7 +112,10 @@ await test('extractTunnelUrl / normalizeTunnelUrl', async () => {
   assert.equal(extractTunnelUrl('no url here https://github.com/cloudflare/cloudflared', 'cloudflared'), null);
   const pinggyOut = '========================================\nhttp://rn-abc-1.a.free.pinggy.link\nhttps://rn-abc-1.a.free.pinggy.link\n========================================\nhttps://pinggy.io\n';
   assert.equal(extractTunnelUrl(pinggyOut, 'pinggy'), 'https://rn-abc-1.a.free.pinggy.link');
+  const pinggyNew = 'You are not authenticated.\nYour tunnel will expire in 60 minutes.\nhttps://bgbhw-178-184-117-180.free.pinggy.net\nhttps://cteom-178-184-117-180.run.pinggy-free.link\n';
+  assert.equal(extractTunnelUrl(pinggyNew, 'pinggy'), 'https://cteom-178-184-117-180.run.pinggy-free.link');
   assert.equal(extractTunnelUrl('visit https://pinggy.io for details', 'pinggy'), null);
+  assert.equal(extractTunnelUrl('https://abc.free.pinggy.net\n', 'pinggy'), 'https://abc.free.pinggy.net');
   assert.equal(normalizeTunnelUrl(' https://abc.trycloudflare.com/// '), 'https://abc.trycloudflare.com');
 });
 
@@ -224,9 +229,9 @@ await test('cloudflared не найден → резервный SSH Pinggy с �
   await waitFor(() => spawner.calls.length === 1, 'ssh запуск');
   const call = spawner.calls[0];
   assert.equal(call.bin, 'C:/Windows/System32/OpenSSH/ssh.exe');
-  assert.deepEqual(call.args, ['-o', 'StrictHostKeyChecking=no', '-o', 'ServerAliveInterval=30', '-p', '443', '-R0:127.0.0.1:4097', 'a.pinggy.io']);
+  assert.deepEqual(call.args, ['-T', '-i', 'C:/fake/id_ed25519', '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'PreferredAuthentications=publickey', '-o', 'StrictHostKeyChecking=no', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=30', '-p', '443', '-R0:127.0.0.1:4097', 'a.pinggy.io']);
   assert.equal(manager.getPublicUrl(), '');
-  call.child.data('========================================\nPinggy.IO\nhttp://rn-abc-1.a.free.pinggy.link\nhttps://rn-abc-1.a.free.pinggy.link\n', 'stdout');
+  call.child.data('You are not authenticated.\nhttp://rn-abc-1.a.free.pinggy.link\nhttps://rn-abc-1.a.free.pinggy.link\n', 'stdout');
   const url = 'https://rn-abc-1.a.free.pinggy.link';
   await waitFor(() => manager.getPublicUrl() === url, 'Pinggy URL активен');
   const info = manager.getInfo();
@@ -236,6 +241,25 @@ await test('cloudflared не найден → резервный SSH Pinggy с �
   assert.equal(store.state.tunnel.url, url);
   assert.equal(store.state.tunnel.provider, 'pinggy');
   assert.ok(events.some((e) => e.newUrl === url));
+  await manager.stop();
+});
+
+await test('Pinggy: ошибка на 443 → повтор на порту 80 и новый домен pinggy-free.link', async () => {
+  const { manager, spawner } = makeManager({ bins: { cloudflared: null, ssh: 'C:/Windows/System32/OpenSSH/ssh.exe' } });
+  await manager.start();
+  await waitFor(() => spawner.calls.length === 1, 'попытка 443');
+  assert.ok(spawner.calls[0].args.includes('443'));
+  spawner.calls[0].child.data('nikit@a.pinggy.io: Permission denied (publickey).\n', 'stderr');
+  spawner.calls[0].child.exit(255, null);
+  await waitFor(() => spawner.calls.length === 2, 'повтор на 80', 3000);
+  const call80 = spawner.calls[1];
+  assert.ok(call80.args.includes('80'), 'ожидался порт 80: ' + call80.args.join(' '));
+  assert.ok(call80.args.includes('-i'), 'ключ передаётся и на порт 80');
+  const url = 'https://abc-123.run.pinggy-free.link';
+  call80.child.data('https://abc-123.free.pinggy.net\n' + url + '\n', 'stdout');
+  await waitFor(() => manager.getPublicUrl() === url, 'URL с pinggy-free.link');
+  assert.equal(manager.getInfo().provider, 'pinggy');
+  assert.ok(manager.getInfo().attempts.some((a) => /:443/.test(a)), 'ошибка 443 в attempts');
   await manager.stop();
 });
 

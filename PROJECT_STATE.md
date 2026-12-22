@@ -40,6 +40,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\aiprod\opencodebot\script
 - `public/app.js` / `app.css` / `index.html` — WebApp: 2 модуля (OpenCode, Файлы ПК), редактор, очередь, вложения, формы.
 - `opencode-tg-bridge-installer/` — мастер установки/дашборд, `dist/` и `payload/` собираются скриптом.
 
+## Текущее состояние (2026-12-22, фикс Pinggy)
+- Туннель:
+  - Pinggy перестал пускать SSH без ключа (`Permission denied (publickey,password)`): `TunnelManager._ensureSshKey()` один раз генерирует ed25519-ключ в `%USERPROFILE%\.config\opencode\tg-bridge-ssh\id_ed25519`, SSH запускается с `-i`, `BatchMode=yes`, `PreferredAuthentications=publickey`, `ConnectTimeout=10`.
+  - `_tryPinggy` при недоступности порта 443 автоматически пробует порт 80 (обе ошибки видны в `attempts`).
+  - `extractTunnelUrl` понимает новые домены Pinggy (`run.pinggy-free.link`, `free.pinggy.net`) и выбирает основной `run.pinggy-free.link`.
+  - Тесты `tunnel-tests.js`: 11/0; живой прогон без cloudflared получил URL Pinggy и status active.
+  - `scripts/rebuild-all.ps1` (2026-12-22): EXIT=0 за 121,9 с; run-tests 49/0, tunnel 11/0, bot 79/0, installer 8/8; payload/dist/ZIP/EXE собраны; живой мост PID 5408 → 12792.
+
 ## Текущее состояние (2026-12-21, раунд 2: WebApp UX + уведомления)
 - WebApp:
   - `public/app.js` `hydrateLiveFromMessages()` — после reload/реконнекта live-карточка собирается из незавершённого сообщения истории; дублирующее сообщение скрывается; `session.step.started/first-token/ended`, `session.usage.updated` дают модель/уровень размышлений и токены; «Ожидание ответа модели…» — компактная строка внизу только в реальных паузах (не во время стрима и не после блоков навсегда).
