@@ -154,6 +154,8 @@ export class OpenCodeClient {
       } catch (err) {
         lastErr = new OpenCodeError(`Сетевая ошибка OpenCode (${describeNetError(err)})`, 0);
         this.invalidate();
+        // Таймаут не-GET запроса неоднозначен: OpenCode мог уже принять промпт. Повтор его задвоит.
+        if (method !== 'GET' && (err?.name === 'TimeoutError' || err?.name === 'AbortError')) throw lastErr;
         continue;
       }
       if (resp.status === 401 || resp.status === 403) {
@@ -277,8 +279,8 @@ export class OpenCodeClient {
     return { items: Array.isArray(data?.data) ? data.data : [], cursor: data?.cursor || null };
   }
 
-  async listActiveSessions() {
-    const data = await this.request('GET', '/api/session/active');
+  async listActiveSessions({ timeoutMs } = {}) {
+    const data = await this.request('GET', '/api/session/active', timeoutMs ? { timeoutMs } : {});
     return data?.data && typeof data.data === 'object' ? data.data : {};
   }
 
@@ -327,6 +329,7 @@ export class OpenCodeClient {
  * бот добирает актуальные запросы разрешений через REST.
  */
 export async function runEventLoop({ client, log, onEvent, onConnected, onConnectionError, signal }) {
+  const STALL_MS = 5 * 60 * 1000;
   const stopped = () => Boolean(signal && signal.aborted);
   let backoff = 1000;
   let lastErrorLog = 0;
@@ -342,13 +345,25 @@ export async function runEventLoop({ client, log, onEvent, onConnected, onConnec
   };
 
   while (!stopped()) {
+    let stallTimer = null;
+    const conn = new AbortController();
+    const onOuterAbort = () => conn.abort();
+    const armStall = () => {
+      clearTimeout(stallTimer);
+      stallTimer = setTimeout(() => {
+        log('INFO', `SSE: нет данных от OpenCode ${STALL_MS / 1000} с, переподключаюсь`);
+        conn.abort();
+      }, STALL_MS);
+    };
+    if (signal) signal.addEventListener('abort', onOuterAbort, { once: true });
     try {
       const srv = await client.resolve(false);
       const headers = { Accept: 'text/event-stream' };
       if (srv.password) headers.Authorization = basicAuth(srv.password);
       let resp;
       try {
-        resp = await fetch(srv.url + '/api/event', { headers, signal });
+        armStall();
+        resp = await fetch(srv.url + '/api/event', { headers, signal: conn.signal });
       } catch (err) {
         if (stopped()) break;
         throw new Error(describeNetError(err));
@@ -363,6 +378,7 @@ export async function runEventLoop({ client, log, onEvent, onConnected, onConnec
       try {
         for await (const chunk of resp.body) {
           if (stopped()) break;
+          armStall();
           buffer += decoder.decode(chunk, { stream: true }).replace(/\r\n/g, '\n');
           let idx;
           while ((idx = buffer.indexOf('\n\n')) >= 0) {
@@ -409,6 +425,9 @@ export async function runEventLoop({ client, log, onEvent, onConnected, onConnec
       }
       if (typeof onConnectionError === 'function') safeCall(onConnectionError, err, 'onConnectionError');
       client.invalidate();
+    } finally {
+      clearTimeout(stallTimer);
+      if (signal) signal.removeEventListener('abort', onOuterAbort);
     }
     const until = Date.now() + backoff;
     while (Date.now() < until && !stopped()) {

@@ -17,8 +17,8 @@ import { EventHub } from './event-hub.js';
 import { NOTIFICATION_KEYS, normalizeNotifications } from './notifications.js';
 
 const MAX_TEXT_EDIT = 5 * 1024 * 1024; // максимальный размер текста, открываемого в редакторе
-const MAX_DOWNLOAD = 200 * 1024 * 1024; // максимальный размер скачиваемого файла через WebApp
-const MAX_UPLOAD = 200 * 1024 * 1024; // максимальный размер загружаемого с телефона файла
+const MAX_DOWNLOAD = 1024 * 1024 * 1024; // максимальный размер скачиваемого файла через WebApp
+const MAX_UPLOAD = 1024 * 1024 * 1024; // максимальный размер загружаемого с телефона файла
 const MAX_PROMPT_LEN = 100000;
 const MAX_ATTACHMENT = 20 * 1024 * 1024; // лимит OpenCode на одно вложение
 const MAX_ATTACHMENTS = 10;
@@ -810,9 +810,10 @@ export function createWebApp({ store, oc, restartBridge, log, getStartedAt, even
   api.get('/turn-state', ah(async (req, res) => {
     const sessionID = String(req.query.sessionID || store.state.activeSessionId || '').trim();
     if (!sessionID) throw httpError(400, 'sessionID обязателен');
-    let running = false;
+    // null = статус неизвестен (OpenCode не ответил): клиент не должен завершать ход по догадке
+    let running = null;
     try {
-      const act = await oc.listActiveSessions();
+      const act = await oc.listActiveSessions({ timeoutMs: 4000 });
       running = Boolean(act && act[sessionID]);
     } catch {}
     res.json({ ok: true, sessionID, running });

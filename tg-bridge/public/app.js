@@ -367,14 +367,24 @@
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(opts.body);
     }
+    const timeoutMs = opts.timeoutMs || 20000;
+    const ctrl = new AbortController();
+    init.signal = ctrl.signal;
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     let resp;
-    try { resp = await fetch(path, init); }
-    catch (e) { const err = new Error('Сеть недоступна: ' + e.message); err.network = true; throw err; }
-    if (resp.status === 401) {
-      if (!opts.noAuth) showLogin();
-      const err = new Error('Требуется авторизация'); err.status = 401; throw err;
-    }
-    const text = await resp.text();
+    let text;
+    try {
+      resp = await fetch(path, init);
+      if (resp.status === 401) {
+        if (!opts.noAuth) showLogin();
+        const err = new Error('Требуется авторизация'); err.status = 401; throw err;
+      }
+      text = await resp.text();
+    } catch (e) {
+      if (e && e.status === 401) throw e;
+      const err = new Error(ctrl.signal.aborted ? 'Сервер не отвечает (таймаут)' : 'Сеть недоступна: ' + e.message);
+      err.network = true; throw err;
+    } finally { clearTimeout(timer); }
     let data = null;
     try { data = text ? JSON.parse(text) : {}; } catch (e) { data = { ok: false, error: text.slice(0, 300) }; }
     if (!resp.ok || (data && data.ok === false)) {
@@ -1287,7 +1297,7 @@
     // Статус ожидания: показываем только когда модель реально ждёт (не во время стрима).
     // При наличии частей это компактная строка внизу live-карточки, а не отдельный блок.
     let waitText = '';
-    if (op.running && !live.finished && !live.streaming) {
+    if (op.running && !live.finished && (!live.streaming || Date.now() - (op.lastEventAt || 0) > 8000)) {
       const activeTool = [...live.parts].reverse().find((p) => p && p.type === 'tool' && (p.status === 'running' || p.status === 'streaming'));
       if (activeTool) waitText = 'Выполняется ' + (activeTool.name || 'инструмент') + '…';
       else waitText = 'Ожидание ответа модели…';
@@ -2239,14 +2249,18 @@
     }
     let res;
     try {
-      res = await api('/api/turn-state?sessionID=' + encodeURIComponent(sid));
+      res = await api('/api/turn-state?sessionID=' + encodeURIComponent(sid), { timeoutMs: 10000 });
     } catch (e) {
       return;
     }
     if (!op.session || op.session.id !== sid) return;
+    if (res.running === null) return; // сервер не ответил по статусу — состояние не трогаем
     if (res.running) {
       op.idleProbes = 0;
       if (!op.running) { op.running = true; updateRunUi(); }
+      // Залипший флаг стрима (потерян step.ended) не должен прятать плашку ожидания
+      if (op.live && op.live.streaming && Date.now() - (op.lastEventAt || 0) > 30000) op.live.streaming = false;
+      if (op.live) scheduleLiveRender();
       if (!op.live || !op.live.parts.length) {
         ensureLive();
         scheduleLiveRender();
@@ -2755,10 +2769,16 @@
     const reader = resp.body.getReader();
     const dec = new TextDecoder();
     let buf = '';
+    // Сервер шлёт ': ping' каждые 15 с. Если тишина дольше 45 с — соединение мёртвое (туннель/сон телефона): переподключаемся
+    let lastDataAt = Date.now();
+    const watchdog = setInterval(() => {
+      if (Date.now() - lastDataAt > 45000 && op.streamAbort === ctrl) ctrl.abort();
+    }, 5000);
     try {
       while (true) {
         const chunk = await reader.read();
         if (chunk.done) break;
+        lastDataAt = Date.now();
         if (op.streamAbort !== ctrl) return;
         buf += dec.decode(chunk.value, { stream: true }).replace(/\r\n/g, '\n');
         let idx;
@@ -2773,10 +2793,11 @@
           let ev;
           try { ev = JSON.parse(dataLines.join('\n')); } catch (e) { continue; }
           if (op.streamAbort !== ctrl) return;
+          op.lastEventAt = Date.now();
           handleStreamEvent(ev, sessionID);
         }
       }
-    } catch (e) { /* abort или обрыв */ }
+    } catch (e) { /* abort или обрыв */ } finally { clearInterval(watchdog); }
     if (op.streamAbort === ctrl) scheduleReconnect(sessionID, ctrl);
   }
 
@@ -4516,6 +4537,32 @@
     }
   }
 
+  function offerSave(file, name) {
+    const old = document.getElementById('saveReadyBar');
+    if (old) old.remove();
+    const bar = document.createElement('div');
+    bar.id = 'saveReadyBar';
+    bar.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:200;';
+    const btn = document.createElement('button');
+    btn.className = 'btn primary';
+    btn.type = 'button';
+    btn.style.width = '100%';
+    btn.textContent = 'Сохранить «' + name + '»';
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.share({ files: [file], title: name });
+        bar.remove();
+        toast('Готово', 'ok');
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        toast('Не удалось открыть «Поделиться»: ' + (err && err.name ? err.name : 'ошибка'), 'err');
+      }
+    });
+    bar.appendChild(btn);
+    document.body.appendChild(bar);
+    toast('Файл готов — нажмите «Сохранить»', 'ok');
+  }
+
   async function downloadEntry(e) {
     toast('Скачивание «' + e.name + '»…');
     const resp = await fetch('/api/fs/read?download=1&path=' + encodeURIComponent(e.path), { headers: authHeaders(), credentials: 'same-origin' });
@@ -4524,18 +4571,38 @@
       try { const j = await resp.json(); if (j && j.error) msg = j.error; } catch (err) {}
       throw new Error(msg);
     }
-    const blob = await resp.blob();
+    const total = Number(resp.headers.get('Content-Length')) || 0;
+    let blob;
+    if (resp.body && resp.body.getReader && total) {
+      const reader = resp.body.getReader();
+      const chunks = [];
+      let got = 0;
+      let lastShown = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        got += value.length;
+        if (Date.now() - lastShown > 400) {
+          lastShown = Date.now();
+          toast('Скачивание «' + e.name + '»: ' + Math.floor((got / total) * 100) + '%');
+        }
+      }
+      blob = new Blob(chunks, { type: 'application/octet-stream' });
+    } else {
+      blob = await resp.blob();
+    }
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (isIOS && typeof File !== 'undefined' && navigator.canShare) {
+    if (isIOS && typeof File !== 'undefined' && navigator.canShare && navigator.share) {
       try {
         const file = new File([blob], e.name, { type: blob.type || 'application/octet-stream' });
         if (navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: e.name });
-          toast('Готово', 'ok');
+          offerSave(file, e.name);
           return;
         }
       } catch (err) {
-        if (err && err.name === 'AbortError') return;
+        toast('Окно «Поделиться» недоступно: ' + (err && err.name ? err.name : 'ошибка'), 'err');
+        return;
       }
     }
     const url = URL.createObjectURL(blob);
@@ -5322,6 +5389,18 @@
       window.visualViewport.addEventListener('resize', updateViewport);
       window.visualViewport.addEventListener('scroll', updateViewport);
     }
+
+    // Возврат из фона (iOS усыпляет сокеты и таймеры): сразу переподключаем поток и сверяем состояние
+    const onResume = () => {
+      if (document.visibilityState === 'hidden') return;
+      const op = state.opencode;
+      if (!op.session) return;
+      connectEvents(op.session.id).catch(() => {});
+      probeTurnState().catch(() => {});
+      refreshMessages({ force: true, silent: true }).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', onResume);
+    window.addEventListener('pageshow', onResume);
 
     // Сторож: даже при живом SSE периодически сверяем состояние хода (защита от потерянных событий)
     setInterval(() => {

@@ -2124,7 +2124,7 @@ export class BridgeBot {
       return;
     }
     if (info.kind === 'too_large') {
-      await this.sendPlain(chatId, `⚠️ Файл «${info.name}» слишком большой для Telegram: ${humanSize(info.size)} (лимит 50 МБ).`);
+      await this.sendPlain(chatId, `⚠️ Файл «${info.name}» (${humanSize(info.size)}) больше лимита Telegram для ботов (50 МБ).\nСкачайте его через WebApp: /files → папка с файлом → «Скачать на телефон» (лимит WebApp 1 ГБ).`);
       return;
     }
     try {

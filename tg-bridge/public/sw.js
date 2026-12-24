@@ -1,5 +1,5 @@
 /* Service Worker PWA: кэш оболочки и статики; API и SSE всегда идут в сеть */
-const CACHE = 'oc-bridge-v9';
+const CACHE = 'oc-bridge-v13';
 const ASSETS = [
   '/',
   '/app.css',

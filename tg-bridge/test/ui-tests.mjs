@@ -18,6 +18,7 @@ const ISOLATED = path.join(TMP_BASE, 'bridge');
 const FS_TEST_DIR = path.join(os.homedir(), '.config', 'opencode', `ui-test-${TS}`);
 const PROJECT_DIR = path.join(os.tmpdir(), 'opencode'); // уже известный OpenCode проект
 const ACCESS_KEY = 'abcdef0123456789abcdef0123456789';
+const TEST_MODEL = { providerID: 'opencode-go', id: 'deepseek-v4.1-flash' };
 const SECRET_NAME = `ui-config-${TS}.env`;
 const SECRET_VALUE = 'ui-ok-42';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -463,6 +464,8 @@ try {
     flowSessionId = active.activeSessionId;
     assert.ok(flowSessionId, 'сессия создана и активна');
     testSessionIds.push(flowSessionId);
+    const setModel = await fetch(BASE + '/api/sessions/model', { method: 'POST', headers: { 'X-Access-Key': ACCESS_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionID: flowSessionId, model: { providerID: TEST_MODEL.providerID, id: TEST_MODEL.id } }) });
+    assert.ok(setModel.ok, 'модель тестов назначена: ' + TEST_MODEL.providerID + '/' + TEST_MODEL.id);
     assert.equal(active.activeProjectDir.toLowerCase(), PROJECT_DIR.toLowerCase());
     assert.match(await textOf('#ocHeaderSub'), /build/i);
   });
@@ -488,7 +491,7 @@ try {
     const options = await page.$$eval('#modelSelect option', (els) => els.map((e) => ({ value: e.value, text: e.textContent.trim() })));
     assert.ok(options.length >= 5);
     const origVal = JSON.stringify([origModel.providerID, origModel.id]);
-    const other = options.find((o) => o.value !== origVal);
+    const other = options.find((o) => o.value !== origVal && /deepseek/i.test(o.value)) || options.find((o) => o.value !== origVal);
     assert.ok(other, 'есть другая модель');
     const otherParsed = JSON.parse(other.value);
     await page.select('#modelSelect', other.value);

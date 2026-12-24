@@ -40,6 +40,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\aiprod\opencodebot\script
 - `public/app.js` / `app.css` / `index.html` — WebApp: 2 модуля (OpenCode, Файлы ПК), редактор, очередь, вложения, формы.
 - `opencode-tg-bridge-installer/` — мастер установки/дашборд, `dist/` и `payload/` собираются скриптом.
 
+## Текущее состояние (2026-12-24, аудит: зависание ожидания, Enter на iOS, загрузки)
+- WebApp: `api()` с таймаутом 20 с; сторож хода 8 с; watchdog SSE 45 с (сервер шлёт ping каждые 15 с); textarea `enterkeyhint="enter"`; кнопка «Сохранить» для iOS (`offerSave`); прогресс скачивания; лимиты 1 ГБ (скачивание/загрузка).
+- Мост: `opencode.js` не повторяет не-GET запросы при таймауте (защита от дубля промпта).
+- Бот: сообщение о файлах >50 МБ отправляет в WebApp (лимит Bot API не обойти без локального `telegram-bot-api`).
+- Верификация: `rebuild-all.ps1` (без UI) — тесты зелёные, мост PID 21356. UI-тесты падают из-за «This model is not available in your country» (модель OpenCode недоступна в регионе).
+- Открыто: поток OpenCode `/api/event` volatile (перейти на `/api/experimental/session/:id/wait`); нет watchdog на upstream-SSE моста при тихом зависании.
+- DevLog: `DevLog/2026-12-24 OpenCode TG Bridge — зависание ожидания и Enter на iOS.md`.
+
 ## Текущее состояние (2026-12-22, фикс Pinggy)
 - Туннель:
   - Pinggy перестал пускать SSH без ключа (`Permission denied (publickey,password)`): `TunnelManager._ensureSshKey()` один раз генерирует ed25519-ключ в `%USERPROFILE%\.config\opencode\tg-bridge-ssh\id_ed25519`, SSH запускается с `-i`, `BatchMode=yes`, `PreferredAuthentications=publickey`, `ConnectTimeout=10`.
