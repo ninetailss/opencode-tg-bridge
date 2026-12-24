@@ -1,6 +1,6 @@
 # PROJECT_STATE — OpenCode TG Bridge
 
-Обновлено: 2026-12-21 (аудит + исправления).
+Обновлено: 2026-12-24 (аудит, синхронизация зеркала, watchdog SSE, DeepSeek в UI-тестах).
 
 ## Что это
 Удалённое управление OpenCode v2.5+ с телефона: Telegram-бот (grammy, whitelist по `ALLOWED_USER_ID`) + встроенный WebApp (PWA / Telegram Mini App) на Express 5, с файловым менеджером ПК, редактором CodeMirror 6, разрешениями/вопросами OpenCode, очередью сообщений и авто-HTTPS-туннелем (cloudflared → SSH Pinggy). Плюс Windows-установщик/панель управления (Inno Setup + локальный мастер на Node).
@@ -43,9 +43,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\aiprod\opencodebot\script
 ## Текущее состояние (2026-12-24, аудит: зависание ожидания, Enter на iOS, загрузки)
 - WebApp: `api()` с таймаутом 20 с; сторож хода 8 с; watchdog SSE 45 с (сервер шлёт ping каждые 15 с); textarea `enterkeyhint="enter"`; кнопка «Сохранить» для iOS (`offerSave`); прогресс скачивания; лимиты 1 ГБ (скачивание/загрузка).
 - Мост: `opencode.js` не повторяет не-GET запросы при таймауте (защита от дубля промпта).
+- Мост: watchdog upstream-SSE (`runEventLoop`): 5 мин без данных → переподключение (OpenCode не шлёт heartbeat).
+- Git-зеркало `tg-bridge/` синхронизировано с рантаймом (коммит `fcf698f`).
 - Бот: сообщение о файлах >50 МБ отправляет в WebApp (лимит Bot API не обойти без локального `telegram-bot-api`).
-- Верификация: `rebuild-all.ps1` (без UI) — тесты зелёные, мост PID 21356. UI-тесты падают из-за «This model is not available in your country» (модель OpenCode недоступна в регионе).
-- Открыто: поток OpenCode `/api/event` volatile (перейти на `/api/experimental/session/:id/wait`); нет watchdog на upstream-SSE моста при тихом зависании.
+- Верификация (2026-12-24, финал): `rebuild-all.ps1 -WithUiTests` — EXIT=0 (182,5 с), UI-тесты 31/0 на `opencode-go/deepseek-v4.1-flash` (тест назначает её тестовой сессии, `TEST_MODEL` в `ui-tests.mjs`); мост PID 5988 → 21268.
+- Открыто: поток OpenCode `/api/event` volatile (перейти на `/api/experimental/session/:id/wait`).
 - DevLog: `DevLog/2026-12-24 OpenCode TG Bridge — зависание ожидания и Enter на iOS.md`.
 
 ## Текущее состояние (2026-12-22, фикс Pinggy)
