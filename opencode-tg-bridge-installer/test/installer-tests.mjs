@@ -277,7 +277,7 @@ async function main() {
       const reg = queryRegistry();
       assert.ok(reg, 'ветка реестра не создана');
       assert.equal(reg.DisplayName, 'OpenCode TG Bridge');
-      assert.equal(reg.DisplayVersion, '1.0.0');
+      assert.equal(reg.DisplayVersion, '1.1.0');
       assert.equal(reg.Publisher, 'OpenCode Community');
       assert.equal(norm(reg.DisplayIcon), norm(INSTALL_EXE));
       assert.equal(norm(reg.InstallLocation), norm(INSTALL_DIR));

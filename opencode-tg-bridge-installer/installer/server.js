@@ -27,7 +27,7 @@ import * as bridge from './lib/bridge.js';
 import * as integration from './lib/integration.js';
 import { makeQrSvg } from './lib/qr.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const SERVICE = 'opencode-tg-bridge-installer';
 const sleep = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 

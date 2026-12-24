@@ -90,7 +90,7 @@ internal static class OpenCodeTGSetup
         }
         if (showVersion)
         {
-            try { Console.WriteLine("OpenCode TG Bridge Setup Launcher 1.0.0"); } catch { }
+            try { Console.WriteLine("OpenCode TG Bridge Setup Launcher 1.1.0"); } catch { }
             return 0;
         }
 

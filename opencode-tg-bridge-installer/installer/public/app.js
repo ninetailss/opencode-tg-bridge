@@ -1372,7 +1372,7 @@
       sysBits.push(sys.startMenuShortcutExists ? 'меню «Пуск»: ярлык создан' : 'меню «Пуск»: без ярлыка');
       if (sys.registered) sysBits.push('реестр HKCU: зарегистрировано');
       const rows = [
-        ['Мост', (ov.bridge.running ? 'работает · PID ' + (ov.bridge.pid || '?') : 'остановлен') + ' · порт ' + (ov.bridge.port || 4097) + ' · v' + (ov.bridge.version || ov.version || '1.0.0')],
+        ['Мост', (ov.bridge.running ? 'работает · PID ' + (ov.bridge.pid || '?') : 'остановлен') + ' · порт ' + (ov.bridge.port || 4097) + ' · v' + (ov.bridge.version || ov.version || '1.1.0')],
         ['Telegram-бот', bot && bot.username ? '@' + bot.username + ' · ID ' + bot.id : (ov.telegram && ov.telegram.ok ? 'подключён' : '—') + ' · ALLOWED_USER_ID ' + (ov.telegram.allowedUserId || '—')],
         ['Туннель', isLocal ? 'локальная сеть / Tailscale (автотуннель отключён)' : (tun.provider || 'cloudflared') + (tun.protocol ? ' · ' + tun.protocol : '') + (tun.url ? ' · ' + tun.url : ' · запускается…')],
         ['Интеграция с Windows', sysBits.join(' · ')],

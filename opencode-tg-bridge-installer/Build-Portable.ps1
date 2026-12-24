@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Version = '1.0.0'
+$Version = '1.1.0'
 $DistRoot = Join-Path $Root 'dist'
 $PkgName = 'OpenCode-TG-Bridge-Setup'
 $PkgDir = Join-Path $DistRoot $PkgName
@@ -244,7 +244,7 @@ Compress-Archive -Path (Join-Path $PkgDir '*') -DestinationPath $ZipPath -Compre
 Assert-ArchiveClean $ZipPath
 Write-Host '  ✔ ZIP проверен: .env, backups/ и bridge.log отсутствуют' -ForegroundColor Green
 
-Write-Step '6/6 Сборка единого установщика Inno Setup (OpenCode-TG-Bridge-Installer-v1.0.0.exe)'
+Write-Step '6/6 Сборка единого установщика Inno Setup (OpenCode-TG-Bridge-Installer-v1.1.0.exe)'
 if (-not (Test-Path -LiteralPath $IssPath)) { throw ('Не найден скрипт установщика: ' + $IssPath) }
 $iscc = Find-Iscc
 if (-not $iscc) {

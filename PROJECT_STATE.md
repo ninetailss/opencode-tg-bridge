@@ -47,7 +47,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\aiprod\opencodebot\script
 - Git-зеркало `tg-bridge/` синхронизировано с рантаймом (коммит `fcf698f`).
 - Бот: сообщение о файлах >50 МБ отправляет в WebApp (лимит Bot API не обойти без локального `telegram-bot-api`).
 - Верификация (2026-12-24, финал): `rebuild-all.ps1 -WithUiTests` — EXIT=0 (182,5 с), UI-тесты 31/0 на `opencode-go/deepseek-v4.1-flash` (тест назначает её тестовой сессии, `TEST_MODEL` в `ui-tests.mjs`); мост PID 5988 → 21268.
-- Открыто: поток OpenCode `/api/event` volatile (перейти на `/api/experimental/session/:id/wait`).
+- Релиз v1.1.0 (2026-12-24): версия во всех местах (`tg-bridge/package.json`, `config.js APP_VERSION`, установщик, `installer.iss`, `Build-Portable.ps1`, README). UI-тест «Скролл и инкрементальный рендер» переведён с фиксированного `sleep(320)` на опрос до 3 с (реальный стрим модели двигал низ, флейк).
+- Не делаем: переход `/api/event` → `/api/experimental/session/:id/wait`. Эндпоинт experimental и не проверен на живом OpenCode; потери событий при переподключении уже компенсируются пересинхронизацией разрешений (`onConnected`) и гидратацией из истории; watchdog 5 мин закрывает зависание. Вернуться, если OpenCode выпустит стабильный wait-эндпоинт.
 - DevLog: `DevLog/2026-12-24 OpenCode TG Bridge — зависание ожидания и Enter на iOS.md`.
 
 ## Текущее состояние (2026-12-22, фикс Pinggy)

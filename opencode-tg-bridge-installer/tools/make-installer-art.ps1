@@ -91,7 +91,7 @@ try {
     Draw-CenteredText $g 'SETUP & CONTROL' $fSmall $bMuted 120 315
     Draw-CenteredText $g 'Telegram · WebApp' $fTiny $bMuted 120 338
     Draw-CenteredText $g 'Windows' $fTiny $bMuted 120 353
-    Draw-CenteredText $g 'v1.0.0' $fTiny $bMuted2 120 399
+    Draw-CenteredText $g 'v1.1.0' $fTiny $bMuted2 120 399
 
     $g.FillRectangle((New-Object System.Drawing.SolidBrush($accentSoft)), 82, 438, 76, 2)
 

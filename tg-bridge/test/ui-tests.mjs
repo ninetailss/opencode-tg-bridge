@@ -1113,16 +1113,20 @@ try {
     assert.ok(Math.abs(topAfter - topBefore) < 40, `автоскролл не должен перетягивать вниз: ${topBefore} -> ${topAfter}`);
 
     await page.click('#scrollDownBtn');
-    await sleep(320);
-    const afterBtn = await page.evaluate(() => {
-      const el = document.getElementById('messages');
-      const btn = document.getElementById('scrollDownBtn');
-      return {
-        dist: el.scrollHeight - el.scrollTop - el.clientHeight,
-        visible: btn.classList.contains('visible'),
-        haptics: (window.__haptics || []).length,
-      };
-    });
+    let afterBtn;
+    for (let i = 0; i < 20; i++) {
+      await sleep(150);
+      afterBtn = await page.evaluate(() => {
+        const el = document.getElementById('messages');
+        const btn = document.getElementById('scrollDownBtn');
+        return {
+          dist: el.scrollHeight - el.scrollTop - el.clientHeight,
+          visible: btn.classList.contains('visible'),
+          haptics: (window.__haptics || []).length,
+        };
+      });
+      if (afterBtn.dist <= 2) break;
+    }
     assert.ok(afterBtn.dist <= 2, 'кнопка «Вниз» прокрутила в самый низ: ' + afterBtn.dist);
     assert.equal(afterBtn.visible, false, 'кнопка «Вниз» скрылась после нажатия');
     assert.ok(afterBtn.haptics > hapticsBefore, 'клик по кнопке «Вниз» даёт haptic-отклик');

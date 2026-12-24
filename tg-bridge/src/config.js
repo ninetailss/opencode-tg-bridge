@@ -18,7 +18,7 @@ export const BACKUPS_DIR = process.env.TG_BRIDGE_BACKUPS_DIR
 export const PUBLIC_DIR = path.join(BASE_DIR, 'public');
 export const ENTRY_PATH = path.join(BASE_DIR, 'src', 'index.js');
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 
 export const ENV_KEYS = [
   'TELEGRAM_BOT_TOKEN',

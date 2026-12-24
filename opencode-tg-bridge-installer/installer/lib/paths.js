@@ -10,7 +10,7 @@ export const APP_ROOT = path.resolve(INSTALLER_DIR, '..');
 export const PUBLIC_DIR = path.join(INSTALLER_DIR, 'public');
 
 export const APP_DISPLAY_NAME = 'OpenCode TG Bridge';
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 export const APP_PUBLISHER = 'OpenCode Community';
 export const DEFAULT_UNINSTALL_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OpenCodeTGBridge';
 export const SHORTCUT_NAME = 'OpenCode TG Bridge.lnk';

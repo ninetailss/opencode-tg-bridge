@@ -1,9 +1,9 @@
 ﻿; OpenCode TG Bridge — единый классический установщик (Inno Setup 7).
-; Сборка: ISCC.exe /DAppVersion=1.0.0 installer.iss
-; Результат: dist\OpenCode-TG-Bridge-Installer-v1.0.0.exe
+; Сборка: ISCC.exe /DAppVersion=1.1.0 installer.iss
+; Результат: dist\OpenCode-TG-Bridge-Installer-v1.1.0.exe
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 
 #ifndef DistDir
